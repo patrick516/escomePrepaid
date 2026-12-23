@@ -1,0 +1,67 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String   @unique
+  createdAt DateTime @default(now())
+  meters    Meter[]
+}
+
+model Meter {
+  id            String        @id @default(cuid())
+  meterNumber   String        @unique
+  accountNumber String?
+  customerId    String?
+  customer      Customer?     @relation(fields: [customerId], references: [id])
+  customerName  String
+  region        Region
+  krn           KRN           @default(KRN2)
+  status        MeterStatus   @default(ACTIVE)
+  provisionedAt DateTime      @default(now())
+  claimedAt     DateTime?
+  transactions  Transaction[]
+}
+
+enum Region {
+  CENTRAL
+  NORTHERN
+  SOUTHERN
+  EASTERN
+}
+
+enum KRN {
+  KRN1
+  KRN2
+}
+
+enum MeterStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model Transaction {
+  id          String            @id @default(cuid())
+  meterId     String
+  meter       Meter             @relation(fields: [meterId], references: [id])
+  amountMWK   Decimal
+  units       Decimal
+  token       String?
+  reference   String            @unique
+  status      TransactionStatus
+  failReason  String?
+  createdAt   DateTime          @default(now())
+}
+
+enum TransactionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}

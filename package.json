@@ -1,0 +1,8 @@
+{
+  "name": "escom-prepaid-app",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}
