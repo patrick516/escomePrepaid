@@ -5,18 +5,20 @@ import {
   Receipt,
   Settings as SettingsIcon,
   LogOut,
+  UserCog,
 } from "lucide-react";
 import type { Admin } from "shared";
 import logo from "../assets/escom-logo.png";
 import { cn } from "../lib/utils";
 
-export type Tab = "dashboard" | "customers" | "meters" | "transactions" | "settings";
+export type Tab = "dashboard" | "customers" | "meters" | "transactions" | "admins" | "settings";
 
 const navItems: { id: Tab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "customers", label: "Customers", icon: Users },
   { id: "meters", label: "Meters", icon: Gauge },
   { id: "transactions", label: "Transactions", icon: Receipt },
+  { id: "admins", label: "Admins", icon: UserCog },
   { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
@@ -47,7 +49,9 @@ export function Sidebar({
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-1">
-        {navItems.map(({ id, label, icon: Icon }) => (
+        {navItems
+          .filter(({ id }) => id !== "admins" || admin.role === "SUPER_ADMIN")
+          .map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             onClick={() => onChange(id)}

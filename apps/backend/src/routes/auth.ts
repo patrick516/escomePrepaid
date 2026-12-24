@@ -33,7 +33,47 @@ router.post("/login", async (req, res) => {
   res.json({
     token,
     admin: { id: admin.id, email: admin.email, role: admin.role, region: admin.region },
+    // Invited admins get a generated default password and must set their own
+    // the first time they sign in.
+    mustChangePassword: admin.mustChangePassword,
   });
+});
+
+// --- Admin change password (web portal) ---
+// Used right after an invited admin signs in with their default password.
+router.post("/change-password", async (req, res) => {
+  const header = req.headers.authorization;
+  if (!header?.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Missing or invalid authorization header" });
+  }
+
+  let adminId: string;
+  try {
+    const payload = jwt.verify(header.slice("Bearer ".length), JWT_SECRET) as { id: string };
+    adminId = payload.id;
+  } catch {
+    return res.status(401).json({ error: "Invalid or expired token" });
+  }
+
+  const password = String(req.body?.password ?? "");
+  if (password.length < 8) {
+    return res.status(400).json({ error: "Password must be at least 8 characters" });
+  }
+
+  const admin = await prisma.admin.findUnique({ where: { id: adminId } });
+  if (!admin) {
+    return res.status(404).json({ error: "Admin not found" });
+  }
+
+  await prisma.admin.update({
+    where: { id: admin.id },
+    data: {
+      passwordHash: await bcrypt.hash(password, 10),
+      mustChangePassword: false,
+    },
+  });
+
+  res.json({ ok: true });
 });
 
 // --- Customer register (mobile app) ---

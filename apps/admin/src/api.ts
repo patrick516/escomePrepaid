@@ -1,4 +1,5 @@
 import type {
+  AdminSummary,
   CustomerWithMeters,
   AdminLoginResponse,
   Meter,
@@ -74,5 +75,42 @@ export function provisionMeter(input: ProvisionMeterInput): Promise<Meter> {
   return request<Meter>("/api/admin/meters/provision", {
     method: "POST",
     body: JSON.stringify(input),
+  });
+}
+
+// --- Admin management (Super Admin only; credentials are never returned) ---
+export function getAdmins(): Promise<AdminSummary[]> {
+  return request<AdminSummary[]>("/api/admin/admins");
+}
+
+export interface CreateAdminResult extends AdminSummary {
+  /** True when the invitation (link + default password) reached the mailbox. */
+  emailSent: boolean;
+  emailError?: string;
+  /** Returned once so the Super Admin can pass it on if the email failed. */
+  defaultPassword: string;
+}
+
+// The Super Admin supplies only email + region; the backend generates the
+// default password and emails the invitation via Brevo.
+export function createRegionAdmin(input: {
+  email: string;
+  region: Region;
+}): Promise<CreateAdminResult> {
+  return request<CreateAdminResult>("/api/admin/admins", {
+    method: "POST",
+    body: JSON.stringify({ ...input, role: "REGION_ADMIN" }),
+  });
+}
+
+export function deleteAdmin(id: string): Promise<void> {
+  return request<void>(`/api/admin/admins/${id}`, { method: "DELETE" });
+}
+
+// --- First-login password change for invited admins ---
+export function changePassword(password: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>("/api/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ password }),
   });
 }

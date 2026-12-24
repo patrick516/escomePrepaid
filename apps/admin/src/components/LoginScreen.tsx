@@ -8,7 +8,11 @@ import { Button } from "./ui/button";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import logo from "../assets/escom-logo.png";
 
-export function LoginScreen({ onLoggedIn }: { onLoggedIn: (admin: Admin) => void }) {
+export function LoginScreen({
+  onLoggedIn,
+}: {
+  onLoggedIn: (admin: Admin, mustChangePassword: boolean) => void;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -20,9 +24,9 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: (admin: Admin) => void
     setSubmitting(true);
     setError(null);
     try {
-      const { token, admin } = await login(email, password);
+      const { token, admin, mustChangePassword } = await login(email, password);
       saveSession(token, admin);
-      onLoggedIn(admin);
+      onLoggedIn(admin, mustChangePassword);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {

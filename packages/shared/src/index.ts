@@ -62,6 +62,15 @@ export interface Admin {
   region: Region | null;
 }
 
+/** Admin list entry — credentials are never included. */
+export interface AdminSummary {
+  id: string;
+  email: string;
+  role: AdminRole;
+  region: Region | null;
+  createdAt: string;
+}
+
 export interface CustomerSession {
   id: string;
   name: string;
@@ -71,6 +80,8 @@ export interface CustomerSession {
 export interface AdminLoginResponse {
   token: string;
   admin: Admin;
+  /** Invited admins sign in with a generated default password first. */
+  mustChangePassword: boolean;
 }
 
 export interface CustomerAuthResponse {

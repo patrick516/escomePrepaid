@@ -22,6 +22,9 @@ model Admin {
   passwordHash String
   role         AdminRole @default(REGION_ADMIN)
   region       Region?
+  // Invited admins get a generated default password and must set their own
+  // the first time they sign in.
+  mustChangePassword Boolean @default(false)
   createdAt    DateTime  @default(now())
 }
 

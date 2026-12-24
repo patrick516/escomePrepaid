@@ -1,13 +1,21 @@
 import { useEffect, useState, useCallback } from "react";
 import type { Admin, CustomerWithMeters, Meter, TransactionWithMeter } from "shared";
 import { getCustomers, getMeters, getTransactions, UnauthorizedError } from "./api";
-import { getAdmin, getToken, clearSession } from "./lib/auth";
+import {
+  getAdmin,
+  getToken,
+  clearSession,
+  getMustChangePassword,
+  setMustChangePassword,
+} from "./lib/auth";
 import { LoginScreen } from "./components/LoginScreen";
+import { ChangePasswordScreen } from "./components/ChangePasswordScreen";
 import { Sidebar, type Tab } from "./components/Sidebar";
 import { Dashboard } from "./components/Dashboard";
 import { CustomersTable } from "./components/CustomersTable";
 import { MetersPage } from "./components/meters/MetersPage";
 import { TransactionsTable } from "./components/TransactionsTable";
+import { AdminsPage } from "./components/AdminsPage";
 import { Settings } from "./components/Settings";
 
 const tabLabels: Record<Tab, string> = {
@@ -15,6 +23,7 @@ const tabLabels: Record<Tab, string> = {
   customers: "Customers",
   meters: "Meters",
   transactions: "Transactions",
+  admins: "Admins",
   settings: "Settings",
 };
 
@@ -22,6 +31,9 @@ function App() {
   const [admin, setAdmin] = useState<Admin | null>(() =>
     getToken() ? getAdmin() : null
   );
+  // Invited admins sign in with a generated default password and must set
+  // their own before the portal unlocks.
+  const [mustChange, setMustChange] = useState<boolean>(() => getMustChangePassword());
   const [tab, setTab] = useState<Tab>("dashboard");
   const [customers, setCustomers] = useState<CustomerWithMeters[]>([]);
   const [meters, setMeters] = useState<Meter[]>([]);
@@ -48,8 +60,9 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (admin) void loadAll();
-  }, [admin, loadAll]);
+    // Don't load portal data until the invited admin has set their own password.
+    if (admin && !mustChange) void loadAll();
+  }, [admin, mustChange, loadAll]);
 
   const refreshMeters = useCallback(() => {
     getMeters()
@@ -63,6 +76,7 @@ function App() {
   function handleLogout() {
     clearSession();
     setAdmin(null);
+    setMustChange(false);
     setTab("dashboard");
     setCustomers([]);
     setMeters([]);
@@ -72,9 +86,25 @@ function App() {
   if (!admin) {
     return (
       <LoginScreen
-        onLoggedIn={(a) => {
+        onLoggedIn={(a, needsPasswordChange) => {
           setLoading(true);
+          setMustChangePassword(needsPasswordChange);
+          setMustChange(needsPasswordChange);
           setAdmin(a);
+        }}
+      />
+    );
+  }
+
+  if (mustChange) {
+    return (
+      <ChangePasswordScreen
+        token={getToken() ?? ""}
+        admin={admin}
+        onPasswordChanged={() => {
+          setMustChangePassword(false);
+          setMustChange(false);
+          setLoading(true);
         }}
       />
     );
@@ -104,6 +134,9 @@ function App() {
               {tab === "customers" && <CustomersTable customers={customers} />}
               {tab === "meters" && <MetersPage meters={meters} onRefresh={refreshMeters} />}
               {tab === "transactions" && <TransactionsTable transactions={transactions} />}
+              {tab === "admins" && admin.role === "SUPER_ADMIN" && (
+                <AdminsPage currentAdmin={admin} onSessionExpired={() => setAdmin(null)} />
+              )}
               {tab === "settings" && <Settings />}
             </>
           )}

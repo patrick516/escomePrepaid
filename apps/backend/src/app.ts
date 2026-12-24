@@ -7,6 +7,7 @@ import purchasesRouter from "./routes/purchases";
 import adminMetersRouter from "./routes/admin/meters";
 import adminCustomersRouter from "./routes/admin/customers";
 import adminTransactionsRouter from "./routes/admin/transactions";
+import adminAdminsRouter from "./routes/admin/admins";
 import customerMetersRouter from "./routes/customer/meters";
 import customerPurchasesRouter from "./routes/customer/purchases";
 
@@ -29,5 +30,6 @@ app.use("/api/customer/purchases", customerPurchasesRouter);
 app.use("/api/admin/meters", adminMetersRouter);
 app.use("/api/admin/customers", adminCustomersRouter);
 app.use("/api/admin/transactions", adminTransactionsRouter);
+app.use("/api/admin/admins", adminAdminsRouter);
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
