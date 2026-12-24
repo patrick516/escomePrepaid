@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
+import { Eye, EyeOff } from "lucide-react-native";
 import { colors, radius, spacing } from "../theme";
 
 export function PasswordInput({
@@ -25,7 +26,11 @@ export function PasswordInput({
           hitSlop={12}
           accessibilityLabel={visible ? "Hide password" : "Show password"}
         >
-          <Text style={styles.eyeIcon}>{visible ? "🙈" : "👁"}</Text>
+          {visible ? (
+            <EyeOff size={20} color={colors.textSecondary} />
+          ) : (
+            <Eye size={20} color={colors.textSecondary} />
+          )}
         </Pressable>
       </View>
     </View>
@@ -58,8 +63,5 @@ const styles = StyleSheet.create({
   eye: {
     paddingHorizontal: 14,
     paddingVertical: 10,
-  },
-  eyeIcon: {
-    fontSize: 18,
   },
 });

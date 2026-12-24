@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RouteProp } from "@react-navigation/native";
@@ -22,6 +22,16 @@ export function TokenScreen({
   const token = transaction.token ?? "";
   const grouped = token.replace(/(\d{4})(?=\d)/g, "$1  ");
   const isPhase2 = transaction.phase2Demo;
+  const autoOpened = useRef(false);
+
+  // After the token is shown, immediately open the recharge dialog —
+  // pre-filled with this token — so the customer can credit their balance.
+  useEffect(() => {
+    if (!isPhase2 && token && !autoOpened.current) {
+      autoOpened.current = true;
+      navigation.navigate("Recharge", { token });
+    }
+  }, [isPhase2, token, navigation]);
 
   async function handleCopy() {
     await Clipboard.setStringAsync(token);

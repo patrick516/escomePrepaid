@@ -155,7 +155,10 @@ export function RootNavigator({
         >
           {(props) => <TokenScreen {...props} />}
         </Stack.Screen>
-        <Stack.Screen name="Recharge" options={{ title: "Recharge" }}>
+        <Stack.Screen
+          name="Recharge"
+          options={{ title: "Recharge", presentation: "modal" }}
+        >
           {(props) => <RechargeScreen {...props} onSessionExpired={onSessionExpired} />}
         </Stack.Screen>
       </Stack.Navigator>

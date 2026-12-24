@@ -28,7 +28,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     },
   });
 
-  if (res.status === 401) {
+  // 401 on a protected route = expired session.
+  // 401 on /auth/ = wrong credentials — show the server's real message,
+  // not "Session expired" (that made failed logins look like a logout).
+  if (res.status === 401 && !path.includes("/auth/")) {
     clearSession();
     throw new UnauthorizedError();
   }
