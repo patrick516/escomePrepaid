@@ -2,6 +2,7 @@ import type {
   CustomerAuthResponse,
   Meter,
   MeterLookup,
+  RedeemResult,
   TransactionWithMeter,
 } from "shared";
 import { getToken, clearSession } from "./lib/auth";
@@ -88,9 +89,21 @@ export function getMyTransactions(): Promise<TransactionWithMeter[]> {
   return request<TransactionWithMeter[]>("/api/customer/purchases");
 }
 
-export function buyElectricity(meterId: string, amountMWK: number): Promise<TransactionWithMeter> {
+export function buyElectricity(
+  meterId: string,
+  amountMWK: number,
+  phase2Demo = false
+): Promise<TransactionWithMeter> {
   return request<TransactionWithMeter>("/api/customer/purchases", {
     method: "POST",
-    body: JSON.stringify({ meterId, amountMWK }),
+    body: JSON.stringify({ meterId, amountMWK, phase2Demo }),
+  });
+}
+
+/** Enter a 20-digit token to credit the meter's last-known units balance. */
+export function redeemToken(token: string): Promise<RedeemResult> {
+  return request<RedeemResult>("/api/customer/purchases/redeem", {
+    method: "POST",
+    body: JSON.stringify({ token }),
   });
 }

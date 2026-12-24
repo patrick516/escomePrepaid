@@ -5,6 +5,7 @@ export type RootStackParamList = {
   ClaimMeter: undefined;
   Buy: { meterId?: string } | undefined;
   Token: { transaction: TransactionWithMeter };
+  Recharge: { token?: string } | undefined;
 };
 
 export type MainTabParamList = {

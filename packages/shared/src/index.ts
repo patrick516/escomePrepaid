@@ -20,6 +20,8 @@ export interface Meter {
   region: Region;
   krn: KRN;
   status: MeterStatus;
+  /** Last-known units credited (entered tokens / Phase-2). Not a live reading. */
+  unitsBalance: number;
   provisionedAt: string;
   claimedAt: string | null;
 }
@@ -41,7 +43,16 @@ export interface Transaction {
   reference: string;
   status: TransactionStatus;
   failReason: string | null;
+  /** Set once the token has been entered (in-app or Phase-2 auto-recharge). */
+  redeemedAt: string | null;
+  /** Phase 2 demo: automatic remote recharge, no token shown (pending ESCOM). */
+  phase2Demo: boolean;
   createdAt: string;
+}
+
+export interface RedeemResult {
+  meter: Meter;
+  transaction: TransactionWithMeter;
 }
 
 export interface Admin {

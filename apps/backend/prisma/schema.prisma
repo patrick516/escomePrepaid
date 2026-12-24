@@ -40,6 +40,9 @@ model Meter {
   region        Region
   krn           KRN           @default(KRN2)
   status        MeterStatus   @default(ACTIVE)
+  // Last-known units credited to this meter (from entered/Phase-2 tokens).
+  // Never a live reading — labelled as "last known" in the UI (NFR1).
+  unitsBalance  Decimal       @default(0)
   provisionedAt DateTime      @default(now())
   claimedAt     DateTime?
   transactions  Transaction[]
@@ -72,6 +75,10 @@ model Transaction {
   reference   String            @unique
   status      TransactionStatus
   failReason  String?
+  // Set when the token has been entered (in-app or via Phase-2 auto-recharge).
+  redeemedAt  DateTime?
+  // Phase 2 demo: automatic remote recharge, no token shown (pending ESCOM).
+  phase2Demo  Boolean           @default(false)
   createdAt   DateTime          @default(now())
 }
 

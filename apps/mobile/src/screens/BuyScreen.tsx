@@ -33,6 +33,7 @@ export function BuyScreen({
   const [selectedId, setSelectedId] = useState<string | null>(route.params?.meterId ?? null);
   const [amount, setAmount] = useState("");
   const [paying, setPaying] = useState(false);
+  const [phase2, setPhase2] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -56,8 +57,8 @@ export function BuyScreen({
     setPaying(true);
     setError(null);
     try {
-      const txn = await buyElectricity(selected.id, amountNum);
-      if (txn.status === "SUCCESS" && txn.token) {
+      const txn = await buyElectricity(selected.id, amountNum, phase2);
+      if (txn.status === "SUCCESS" && (txn.token || txn.phase2Demo)) {
         navigation.navigate("Token", { transaction: txn });
       } else {
         setError(txn.failReason || "Payment failed. Please try again.");
@@ -143,9 +144,25 @@ export function BuyScreen({
             ))}
           </View>
           {unitsEstimate && (
-            <Text style={styles.estimate}>≈ {unitsEstimate} units (sandbox estimate)</Text>
+            <Text style={styles.estimate}>≈ {formatNumber(unitsEstimate)} units (sandbox estimate)</Text>
           )}
         </Card>
+
+        <Pressable
+          onPress={() => setPhase2((v) => !v)}
+          style={[styles.phase2Row, phase2 && styles.phase2RowActive]}
+        >
+          <View style={[styles.checkbox, phase2 && styles.checkboxOn]}>
+            {phase2 && <Text style={styles.checkboxTick}>✓</Text>}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.phase2Title}>Phase 2 demo — automatic recharge</Text>
+            <Text style={styles.phase2Hint}>
+              No token shown, meter restores itself. Demo only — needs an ESCOM remote-capable
+              meter and ESCOM authorisation (not available today).
+            </Text>
+          </View>
+        </Pressable>
 
         {error && <Text style={styles.error}>{error}</Text>}
 
@@ -222,6 +239,32 @@ const styles = StyleSheet.create({
   presetText: { fontSize: 14, fontWeight: "600", color: colors.text },
   presetTextActive: { color: colors.white },
   estimate: { marginTop: spacing.sm, fontSize: 13, color: colors.textSecondary },
+  phase2Row: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    alignItems: "flex-start",
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginTop: spacing.sm,
+  },
+  phase2RowActive: { borderColor: colors.gold, backgroundColor: colors.goldLight },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.sm,
+    borderWidth: 2,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+  },
+  checkboxOn: { backgroundColor: colors.green, borderColor: colors.green },
+  checkboxTick: { color: colors.white, fontSize: 14, fontWeight: "800" },
+  phase2Title: { fontSize: 14, fontWeight: "700", color: colors.text },
+  phase2Hint: { fontSize: 12, color: colors.textSecondary, marginTop: 2, lineHeight: 17 },
   error: { color: colors.danger, marginVertical: spacing.sm },
   empty: { color: colors.textSecondary, textAlign: "center" },
   demoNote: {

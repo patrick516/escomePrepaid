@@ -1,14 +1,28 @@
 import { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, type CompositeNavigationProp } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { formatMWK, formatNumber, type TransactionWithMeter } from "shared";
 import { getMyTransactions, UnauthorizedError } from "../api";
 import { colors, spacing } from "../theme";
 import { Card } from "../components/Card";
 import { Badge } from "../components/Badge";
 import { EmptyState } from "../components/EmptyState";
+import type { MainTabParamList, RootStackParamList } from "../navigation/types";
 
-export function HistoryScreen({ onSessionExpired }: { onSessionExpired: () => void }) {
+type HistoryNavigation = CompositeNavigationProp<
+  BottomTabNavigationProp<MainTabParamList, "History">,
+  NativeStackNavigationProp<RootStackParamList>
+>;
+
+export function HistoryScreen({
+  navigation,
+  onSessionExpired,
+}: {
+  navigation: HistoryNavigation;
+  onSessionExpired: () => void;
+}) {
   const [transactions, setTransactions] = useState<TransactionWithMeter[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -62,6 +76,20 @@ export function HistoryScreen({ onSessionExpired }: { onSessionExpired: () => vo
                 ) : t.failReason ? (
                   <Text style={styles.failReason}>{t.failReason}</Text>
                 ) : null}
+                {t.status === "SUCCESS" && t.phase2Demo && (
+                  <Text style={styles.entered}>Phase 2 · auto-recharged</Text>
+                )}
+                {t.status === "SUCCESS" && t.token && !t.redeemedAt && (
+                  <Text
+                    style={styles.enterLink}
+                    onPress={() => navigation.navigate("Recharge", { token: t.token ?? undefined })}
+                  >
+                    Enter token to update balance →
+                  </Text>
+                )}
+                {t.status === "SUCCESS" && t.redeemedAt && !t.phase2Demo && (
+                  <Text style={styles.entered}>Entered ✓</Text>
+                )}
               </View>
               <Badge
                 label={t.status}
@@ -96,4 +124,6 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   failReason: { fontSize: 13, color: colors.danger, marginTop: 6 },
+  enterLink: { fontSize: 13, color: colors.green, fontWeight: "700", marginTop: 6 },
+  entered: { fontSize: 12, color: colors.textSecondary, marginTop: 6, fontStyle: "italic" },
 });

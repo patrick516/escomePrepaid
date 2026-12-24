@@ -1,4 +1,5 @@
 import type { Meter } from "shared";
+import { formatNumber } from "shared";
 import { Card, CardHeader, CardTitle, CardContent } from "../ui/card";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "../ui/table";
 import { Badge } from "../ui/badge";
@@ -18,6 +19,7 @@ export function MetersTable({ meters }: { meters: Meter[] }) {
               <TableRow>
                 <TableHead>Meter Number</TableHead>
                 <TableHead>Customer</TableHead>
+                <TableHead>Units (last known)</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Provisioned</TableHead>
               </TableRow>
@@ -27,6 +29,9 @@ export function MetersTable({ meters }: { meters: Meter[] }) {
                 <TableRow key={m.id}>
                   <TableCell className="font-mono text-gray-900">{m.meterNumber}</TableCell>
                   <TableCell>{m.customerName || "—"}</TableCell>
+                  <TableCell className="font-medium text-escom-green">
+                    {formatNumber(Number(m.unitsBalance))}
+                  </TableCell>
                   <TableCell>
                     <Badge variant={m.status === "ACTIVE" ? "active" : "suspended"}>{m.status}</Badge>
                   </TableCell>

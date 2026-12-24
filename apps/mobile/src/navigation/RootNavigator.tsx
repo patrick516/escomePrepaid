@@ -10,6 +10,7 @@ import { MetersScreen } from "../screens/MetersScreen";
 import { ClaimMeterScreen } from "../screens/ClaimMeterScreen";
 import { BuyScreen } from "../screens/BuyScreen";
 import { TokenScreen } from "../screens/TokenScreen";
+import { RechargeScreen } from "../screens/RechargeScreen";
 import { HistoryScreen } from "../screens/HistoryScreen";
 import { ProfileScreen } from "../screens/ProfileScreen";
 import type { MainTabParamList, RootStackParamList } from "./types";
@@ -100,7 +101,9 @@ function MainTabs({
         )}
       </Tab.Screen>
       <Tab.Screen name="History" options={{ title: "History" }}>
-        {() => <HistoryScreen onSessionExpired={onSessionExpired} />}
+        {(props) => (
+          <HistoryScreen navigation={props.navigation} onSessionExpired={onSessionExpired} />
+        )}
       </Tab.Screen>
       <Tab.Screen name="Profile" options={{ title: "Profile" }}>
         {() => <ProfileScreen customer={customer} onLogout={onLogout} />}
@@ -151,6 +154,9 @@ export function RootNavigator({
           options={{ title: "Your Token", presentation: "modal" }}
         >
           {(props) => <TokenScreen {...props} />}
+        </Stack.Screen>
+        <Stack.Screen name="Recharge" options={{ title: "Recharge" }}>
+          {(props) => <RechargeScreen {...props} onSessionExpired={onSessionExpired} />}
         </Stack.Screen>
       </Stack.Navigator>
     </NavigationContainer>

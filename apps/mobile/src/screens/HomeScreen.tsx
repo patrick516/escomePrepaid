@@ -104,11 +104,17 @@ export function HomeScreen({
           {meters.map((m) => (
             <Card key={m.id} style={styles.meterCard}>
               <View style={styles.rowBetween}>
-                <View>
+                <View style={{ flex: 1 }}>
                   <Text style={styles.meterNumber}>{m.meterNumber}</Text>
                   <Text style={styles.meterName}>{m.customerName}</Text>
                 </View>
                 <Badge label={m.region} tone="default" />
+              </View>
+              <View style={styles.balanceRow}>
+                <Text style={styles.balanceValue}>
+                  ⚡ {formatNumber(Number(m.unitsBalance))} units
+                </Text>
+                <Text style={styles.balanceLabel}>last known</Text>
               </View>
               <Text
                 style={styles.link}
@@ -118,6 +124,9 @@ export function HomeScreen({
               </Text>
             </Card>
           ))}
+          <Text style={styles.balanceNote}>
+            Balance is last known — it reflects tokens entered, not live usage.
+          </Text>
         </View>
       )}
 
@@ -176,6 +185,24 @@ const styles = StyleSheet.create({
   meterCard: { marginBottom: spacing.sm },
   meterNumber: { fontSize: 18, fontWeight: "700", color: colors.text, fontVariant: ["tabular-nums"] },
   meterName: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+  balanceRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  balanceValue: { fontSize: 17, fontWeight: "800", color: colors.green },
+  balanceLabel: { fontSize: 12, color: colors.textSecondary, fontStyle: "italic" },
+  balanceNote: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    textAlign: "center",
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
+  },
   rowBetween: {
     flexDirection: "row",
     justifyContent: "space-between",
