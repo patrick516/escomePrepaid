@@ -3,7 +3,13 @@ import type { Region, KRN } from "shared";
 import { provisionMeter } from "../../api";
 import { Dialog } from "../ui/dialog";
 import { Label, Input } from "../ui/input";
-import { Select } from "../ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
 import { Button } from "../ui/button";
 
 const REGIONS: Region[] = ["CENTRAL", "NORTHERN", "SOUTHERN", "EASTERN"];
@@ -87,12 +93,17 @@ export function ProvisionMeterDialog({
 
         <div>
           <Label htmlFor="region">Region</Label>
-          <Select id="region" value={region} onChange={(e) => setRegion(e.target.value as Region)}>
-            {REGIONS.map((r) => (
-              <option key={r} value={r}>
-                {r.charAt(0) + r.slice(1).toLowerCase()}
-              </option>
-            ))}
+          <Select value={region} onValueChange={(v) => setRegion(v as Region)}>
+            <SelectTrigger id="region" className="mt-1">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {REGIONS.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {r.charAt(0) + r.slice(1).toLowerCase()}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         </div>
 
@@ -107,12 +118,17 @@ export function ProvisionMeterDialog({
 
         <div>
           <Label htmlFor="krn">Key Revision Number</Label>
-          <Select id="krn" value={krn} onChange={(e) => setKrn(e.target.value as KRN)}>
-            {KRNS.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
+          <Select value={krn} onValueChange={(v) => setKrn(v as KRN)}>
+            <SelectTrigger id="krn" className="mt-1">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {KRNS.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {k}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         </div>
 

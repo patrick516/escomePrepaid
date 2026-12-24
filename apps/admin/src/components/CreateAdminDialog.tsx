@@ -3,7 +3,7 @@ import type { Region } from "shared";
 import { createRegionAdmin, type CreateAdminResult } from "../api";
 import { Dialog } from "./ui/dialog";
 import { Label, Input } from "./ui/input";
-import { Select } from "./ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Button } from "./ui/button";
 import { AlertCircle, CheckCircle2, Copy, Mail, MailWarning } from "lucide-react";
 
@@ -153,16 +153,17 @@ export function CreateAdminDialog({
 
         <div>
           <Label htmlFor="adminRegion">Region</Label>
-          <Select
-            id="adminRegion"
-            value={region}
-            onChange={(e) => setRegion(e.target.value as Region)}
-          >
-            {REGIONS.map((r) => (
-              <option key={r} value={r}>
-                {r.charAt(0) + r.slice(1).toLowerCase()}
-              </option>
-            ))}
+          <Select value={region} onValueChange={(v) => setRegion(v as Region)}>
+            <SelectTrigger id="adminRegion" className="mt-1">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {REGIONS.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {r.charAt(0) + r.slice(1).toLowerCase()}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         </div>
 
