@@ -124,4 +124,35 @@ router.post("/redeem", async (req: CustomerAuthedRequest, res) => {
   res.json({ meter, transaction: { ...txn, redeemedAt: new Date().toISOString() } });
 });
 
+// DELETE /api/customer/purchases/:id — remove one transaction from the
+// customer's own history. If the token had already been entered, the
+// credited units are taken back off the meter's last-known balance so the
+// two stay consistent.
+router.delete("/:id", async (req: CustomerAuthedRequest, res) => {
+  const raw = req.params.id;
+  const id = Array.isArray(raw) ? raw[0] : raw;
+  if (!id) {
+    return res.status(400).json({ error: "Transaction id is required" });
+  }
+
+  const txn = await prisma.transaction.findFirst({
+    where: { id, meter: { customerId: req.customer!.id } },
+  });
+  if (!txn) {
+    return res.status(404).json({ error: "Transaction not found" });
+  }
+
+  await prisma.$transaction(async (tx) => {
+    if (txn.redeemedAt) {
+      await tx.meter.update({
+        where: { id: txn.meterId },
+        data: { unitsBalance: { decrement: Number(txn.units) } },
+      });
+    }
+    await tx.transaction.delete({ where: { id: txn.id } });
+  });
+
+  res.json({ ok: true });
+});
+
 export default router;

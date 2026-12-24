@@ -91,12 +91,18 @@ export function getMyTransactions(): Promise<TransactionWithMeter[]> {
 
 export function buyElectricity(
   meterId: string,
-  amountMWK: number,
-  phase2Demo = false
+  amountMWK: number
 ): Promise<TransactionWithMeter> {
   return request<TransactionWithMeter>("/api/customer/purchases", {
     method: "POST",
-    body: JSON.stringify({ meterId, amountMWK, phase2Demo }),
+    body: JSON.stringify({ meterId, amountMWK }),
+  });
+}
+
+/** Remove one of the customer's transactions from their history. */
+export function deleteMyTransaction(id: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/api/customer/purchases/${id}`, {
+    method: "DELETE",
   });
 }
 

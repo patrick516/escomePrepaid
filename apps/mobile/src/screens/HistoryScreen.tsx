@@ -1,14 +1,30 @@
-import { useCallback, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import {
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useFocusEffect, type CompositeNavigationProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { Trash2 } from "lucide-react-native";
 import { formatMWK, formatNumber, type TransactionWithMeter } from "shared";
-import { getMyTransactions, UnauthorizedError } from "../api";
+import { deleteMyTransaction, getMyTransactions, UnauthorizedError } from "../api";
 import { colors, spacing } from "../theme";
 import { Card } from "../components/Card";
 import { Badge } from "../components/Badge";
 import { EmptyState } from "../components/EmptyState";
+import { DateFilterBar } from "../components/DateFilterBar";
+import {
+  defaultDateFilter,
+  filterByDate,
+  yearsIn,
+  type DateFilter,
+} from "../lib/dateFilter";
 import type { MainTabParamList, RootStackParamList } from "../navigation/types";
 
 type HistoryNavigation = CompositeNavigationProp<
@@ -25,6 +41,8 @@ export function HistoryScreen({
 }) {
   const [transactions, setTransactions] = useState<TransactionWithMeter[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  // Default view: today only — the list stays readable as history grows.
+  const [filter, setFilter] = useState<DateFilter>(defaultDateFilter);
 
   const load = useCallback(async () => {
     try {
@@ -46,12 +64,44 @@ export function HistoryScreen({
     setRefreshing(false);
   }
 
+  const filtered = useMemo(() => filterByDate(transactions, filter), [transactions, filter]);
+  const years = useMemo(() => yearsIn(transactions), [transactions]);
+
+  function confirmDelete(t: TransactionWithMeter) {
+    const undoNote =
+      t.status === "SUCCESS" && t.redeemedAt
+        ? " Its units will be removed from your balance."
+        : "";
+    Alert.alert(
+      "Delete transaction?",
+      `${formatMWK(t.amountMWK)} · ${t.meter.meterNumber} will be removed from your history.${undoNote}`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deleteMyTransaction(t.id);
+              await load();
+            } catch (err) {
+              if (err instanceof UnauthorizedError) onSessionExpired();
+              else Alert.alert("Error", err instanceof Error ? err.message : "Could not delete");
+            }
+          },
+        },
+      ]
+    );
+  }
+
   return (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
+      <DateFilterBar value={filter} onChange={setFilter} years={years} />
+
       {transactions.length === 0 ? (
         <Card>
           <EmptyState
@@ -59,8 +109,15 @@ export function HistoryScreen({
             subtitle="When you buy electricity, your tokens and receipts will appear here."
           />
         </Card>
+      ) : filtered.length === 0 ? (
+        <Card>
+          <EmptyState
+            title="Nothing in this period"
+            subtitle="No transactions match the selected date filter. Try another period."
+          />
+        </Card>
       ) : (
-        transactions.map((t) => (
+        filtered.map((t) => (
           <Card key={t.id}>
             <View style={styles.rowBetween}>
               <View style={{ flex: 1 }}>
@@ -76,9 +133,6 @@ export function HistoryScreen({
                 ) : t.failReason ? (
                   <Text style={styles.failReason}>{t.failReason}</Text>
                 ) : null}
-                {t.status === "SUCCESS" && t.phase2Demo && (
-                  <Text style={styles.entered}>Phase 2 · auto-recharged</Text>
-                )}
                 {t.status === "SUCCESS" && t.token && !t.redeemedAt && (
                   <Text
                     style={styles.enterLink}
@@ -87,16 +141,26 @@ export function HistoryScreen({
                     Enter token to update balance →
                   </Text>
                 )}
-                {t.status === "SUCCESS" && t.redeemedAt && !t.phase2Demo && (
+                {t.status === "SUCCESS" && t.redeemedAt && (
                   <Text style={styles.entered}>Entered ✓</Text>
                 )}
               </View>
-              <Badge
-                label={t.status}
-                tone={
-                  t.status === "SUCCESS" ? "success" : t.status === "FAILED" ? "failed" : "pending"
-                }
-              />
+              <View style={styles.rowRight}>
+                <Badge
+                  label={t.status}
+                  tone={
+                    t.status === "SUCCESS" ? "success" : t.status === "FAILED" ? "failed" : "pending"
+                  }
+                />
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => confirmDelete(t)}
+                  accessibilityLabel="Delete transaction"
+                  style={({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.5 }]}
+                >
+                  <Trash2 size={16} color={colors.danger} />
+                </Pressable>
+              </View>
             </View>
           </Card>
         ))
@@ -113,6 +177,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "flex-start",
   },
+  rowRight: { alignItems: "flex-end", gap: spacing.sm },
+  deleteBtn: { padding: 4 },
   amount: { fontSize: 17, fontWeight: "700", color: colors.text },
   meta: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   date: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },

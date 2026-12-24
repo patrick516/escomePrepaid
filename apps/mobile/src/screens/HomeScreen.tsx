@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, type CompositeNavigationProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -9,6 +9,13 @@ import { colors, spacing } from "../theme";
 import { Card } from "../components/Card";
 import { Badge } from "../components/Badge";
 import { EmptyState } from "../components/EmptyState";
+import { DateFilterBar } from "../components/DateFilterBar";
+import {
+  defaultDateFilter,
+  filterByDate,
+  yearsIn,
+  type DateFilter,
+} from "../lib/dateFilter";
 import type { MainTabParamList, RootStackParamList } from "../navigation/types";
 
 type HomeNavigation = CompositeNavigationProp<
@@ -29,6 +36,8 @@ export function HomeScreen({
   const [transactions, setTransactions] = useState<TransactionWithMeter[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Default view: today only — keeps the dashboard readable as history grows.
+  const [filter, setFilter] = useState<DateFilter>(defaultDateFilter);
 
   const load = useCallback(async () => {
     try {
@@ -54,8 +63,10 @@ export function HomeScreen({
     setRefreshing(false);
   }
 
-  const recent = transactions.slice(0, 3);
-  const totalSpent = transactions
+  const filtered = useMemo(() => filterByDate(transactions, filter), [transactions, filter]);
+  const years = useMemo(() => yearsIn(transactions), [transactions]);
+  const recent = filtered.slice(0, 5);
+  const totalSpent = filtered
     .filter((t) => t.status === "SUCCESS")
     .reduce((sum, t) => sum + Number(t.amountMWK), 0);
 
@@ -70,13 +81,15 @@ export function HomeScreen({
 
       {error && <Text style={styles.error}>{error}</Text>}
 
+      <DateFilterBar value={filter} onChange={setFilter} years={years} />
+
       <View style={styles.tiles}>
         <Card style={styles.tile}>
           <Text style={styles.tileValue}>{formatNumber(meters.length)}</Text>
           <Text style={styles.tileLabel}>Meters</Text>
         </Card>
         <Card style={styles.tile}>
-          <Text style={styles.tileValue}>{formatNumber(transactions.length)}</Text>
+          <Text style={styles.tileValue}>{formatNumber(filtered.length)}</Text>
           <Text style={styles.tileLabel}>Purchases</Text>
         </Card>
         <Card style={styles.tile}>
@@ -139,7 +152,10 @@ export function HomeScreen({
 
       {recent.length === 0 ? (
         <Card>
-          <EmptyState title="No purchases yet" subtitle="Your token history will appear here." />
+          <EmptyState
+            title="No purchases in this period"
+            subtitle="Try another date filter, or buy electricity to see activity here."
+          />
         </Card>
       ) : (
         recent.map((t) => (

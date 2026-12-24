@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RouteProp } from "@react-navigation/native";
 import * as Clipboard from "expo-clipboard";
 import { formatMWK, formatNumber } from "shared";
-import { colors, radius, spacing } from "../theme";
+import { colors, spacing } from "../theme";
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
 import type { RootStackParamList } from "../navigation/types";
@@ -21,70 +21,21 @@ export function TokenScreen({
 
   const token = transaction.token ?? "";
   const grouped = token.replace(/(\d{4})(?=\d)/g, "$1  ");
-  const isPhase2 = transaction.phase2Demo;
-  const autoOpened = useRef(false);
 
-  // After the token is shown, immediately open the recharge dialog —
-  // pre-filled with this token — so the customer can credit their balance.
-  useEffect(() => {
-    if (!isPhase2 && token && !autoOpened.current) {
-      autoOpened.current = true;
-      navigation.navigate("Recharge", { token });
-    }
-  }, [isPhase2, token, navigation]);
-
+  // Copying the token prompts an optional recharge. The field is left EMPTY
+  // in that case — the customer pastes the token they just copied.
   async function handleCopy() {
     await Clipboard.setStringAsync(token);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-  }
-
-  // Phase 2 vision demo: automatic remote recharge — no token, no manual step.
-  if (isPhase2) {
-    return (
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <View style={styles.successHeader}>
-          <Text style={styles.successIcon}>⚡</Text>
-          <Text style={styles.successTitle}>Electricity restored!</Text>
-          <Text style={styles.successMeta}>
-            {formatMWK(transaction.amountMWK)} · {formatNumber(transaction.units)} units ·{" "}
-            {transaction.meter.meterNumber}
-          </Text>
-        </View>
-
-        <View style={styles.phase2Badge}>
-          <Text style={styles.phase2BadgeText}>Phase 2 demo — automatic remote recharge</Text>
-        </View>
-
-        <Card>
-          <Text style={styles.phase2Note}>
-            This demonstrates the future remote-recharge flow: no token is shown and no manual
-            entry is needed. It requires an ESCOM remote-capable meter and ESCOM authorisation,
-            which are not available today.
-          </Text>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Reference</Text>
-            <Text style={styles.detailValue}>{transaction.reference}</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Meter</Text>
-            <Text style={styles.detailValue}>{transaction.meter.meterNumber}</Text>
-          </View>
-          <View style={[styles.detailRow, { borderBottomWidth: 0 }]}>
-            <Text style={styles.detailLabel}>Date</Text>
-            <Text style={styles.detailValue}>
-              {new Date(transaction.createdAt).toLocaleString()}
-            </Text>
-          </View>
-        </Card>
-
-        <Button
-          title="Done"
-          variant="secondary"
-          onPress={() => navigation.popToTop()}
-          style={{ marginTop: spacing.sm }}
-        />
-      </ScrollView>
+    Alert.alert(
+      "Token copied",
+      "Paste it into your CIU keypad to credit your meter. Want to update your in-app balance now?",
+      [
+        { text: "Not now", style: "cancel" },
+        // No token param: empty, paste-able field.
+        { text: "Recharge", onPress: () => navigation.navigate("Recharge") },
+      ]
     );
   }
 
@@ -195,21 +146,4 @@ const styles = StyleSheet.create({
   },
   detailLabel: { fontSize: 14, color: colors.textSecondary },
   detailValue: { fontSize: 14, fontWeight: "600", color: colors.text },
-  phase2Badge: {
-    alignSelf: "center",
-    backgroundColor: colors.goldLight,
-    borderColor: colors.gold,
-    borderWidth: 1,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    marginBottom: spacing.md,
-  },
-  phase2BadgeText: { fontSize: 12, fontWeight: "700", color: colors.greenDark },
-  phase2Note: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    lineHeight: 19,
-    marginBottom: spacing.sm,
-  },
 });
