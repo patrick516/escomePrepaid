@@ -5,11 +5,19 @@ import { randomUUID } from "crypto";
 // exist. The token returned here is random and will never work on a
 // real meter. Swap these two functions for real HTTP calls later —
 // nothing that calls this file needs to change.
-
-const KNOWN_TEST_METERS = new Set(["1234567890", "9876543210", "1111222233"]);
+//
+// Meter existence is already validated by the routes (must be
+// provisioned in our DB and claimed by this customer), so the sandbox
+// assumes a real meter and just simulates the vending response.
 
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Demo-only: meter numbers starting with "000" simulate a vending
+// failure so the FAILED transaction path can be shown in the UI.
+function wouldFail(meterNumber: string): boolean {
+  return meterNumber.startsWith("000");
 }
 
 export interface ValidateResult {
@@ -19,12 +27,12 @@ export interface ValidateResult {
 }
 
 export async function validateMeter(meterNumber: string): Promise<ValidateResult> {
-  await delay(400); // pretend network latency
-  const isKnown = KNOWN_TEST_METERS.has(meterNumber);
+  await delay(300);
+  const fail = wouldFail(meterNumber);
   return {
-    valid: isKnown,
-    customerName: isKnown ? "Sandbox Test Customer" : null,
-    message: isKnown ? "Meter is active" : "Meter number not recognized",
+    valid: !fail,
+    customerName: fail ? null : "Sandbox Test Customer",
+    message: fail ? "Meter is inactive with ESCOM" : "Meter is active",
   };
 }
 
@@ -40,10 +48,10 @@ export async function buyElectricity(
   meterNumber: string,
   amountMWK: number
 ): Promise<PurchaseResult> {
-  await delay(800);
-  const isKnown = KNOWN_TEST_METERS.has(meterNumber);
-  if (!isKnown) {
-    return { status: "failed", reason: "Unknown or unregistered meter number" };
+  await delay(600); // pretend network latency to PayChangu/ESCOM
+
+  if (wouldFail(meterNumber)) {
+    return { status: "failed", reason: "Vending service temporarily unavailable" };
   }
 
   // 20 random digits — not a real STS token, display purposes only.

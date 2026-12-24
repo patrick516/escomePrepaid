@@ -1,4 +1,4 @@
-import type { CustomerWithMeters } from "shared";
+import { formatNumber, type CustomerWithMeters } from "shared";
 import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "./ui/table";
 
@@ -26,7 +26,7 @@ export function CustomersTable({ customers }: { customers: CustomerWithMeters[] 
                 <TableRow key={c.id}>
                   <TableCell className="font-medium text-gray-900">{c.name}</TableCell>
                   <TableCell>{c.phone}</TableCell>
-                  <TableCell>{c.meters.length}</TableCell>
+                  <TableCell>{formatNumber(c.meters.length)}</TableCell>
                   <TableCell>{new Date(c.createdAt).toLocaleDateString()}</TableCell>
                 </TableRow>
               ))}

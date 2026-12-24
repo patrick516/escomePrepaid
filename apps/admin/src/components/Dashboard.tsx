@@ -1,5 +1,5 @@
 import { Users, Gauge, Receipt, Wallet } from "lucide-react";
-import type { CustomerWithMeters, Meter, TransactionWithMeter } from "shared";
+import { formatMWK, formatNumber, type CustomerWithMeters, type Meter, type TransactionWithMeter } from "shared";
 import { Card, CardContent } from "./ui/card";
 
 function Tile({
@@ -43,10 +43,10 @@ export function Dashboard({
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Tile icon={Users} label="Total Customers" value={customers.length} />
-      <Tile icon={Gauge} label="Registered Meters" value={meters.length} />
-      <Tile icon={Receipt} label="Transactions Today" value={todayTxns.length} />
-      <Tile icon={Wallet} label="Value Processed Today" value={`MK ${todayValue.toLocaleString()}`} />
+      <Tile icon={Users} label="Total Customers" value={formatNumber(customers.length)} />
+      <Tile icon={Gauge} label="Registered Meters" value={formatNumber(meters.length)} />
+      <Tile icon={Receipt} label="Transactions Today" value={formatNumber(todayTxns.length)} />
+      <Tile icon={Wallet} label="Value Processed Today" value={formatMWK(todayValue)} />
     </div>
   );
 }

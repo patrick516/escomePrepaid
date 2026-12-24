@@ -1,17 +1,41 @@
-import { LayoutDashboard, Users, Gauge, Receipt } from "lucide-react";
+import {
+  LayoutDashboard,
+  Users,
+  Gauge,
+  Receipt,
+  Settings as SettingsIcon,
+  LogOut,
+} from "lucide-react";
+import type { Admin } from "shared";
 import logo from "../assets/escom-logo.png";
 import { cn } from "../lib/utils";
 
-export type Tab = "dashboard" | "customers" | "meters" | "transactions";
+export type Tab = "dashboard" | "customers" | "meters" | "transactions" | "settings";
 
 const navItems: { id: Tab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "customers", label: "Customers", icon: Users },
   { id: "meters", label: "Meters", icon: Gauge },
   { id: "transactions", label: "Transactions", icon: Receipt },
+  { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
-export function Sidebar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
+const roleLabel: Record<Admin["role"], string> = {
+  SUPER_ADMIN: "Super Admin",
+  REGION_ADMIN: "Region Admin",
+};
+
+export function Sidebar({
+  tab,
+  onChange,
+  admin,
+  onLogout,
+}: {
+  tab: Tab;
+  onChange: (t: Tab) => void;
+  admin: Admin;
+  onLogout: () => void;
+}) {
   return (
     <aside className="flex h-screen w-64 flex-col bg-escom-green text-white">
       <div className="flex flex-col items-center gap-2 px-6 py-8 border-b border-white/10">
@@ -40,8 +64,22 @@ export function Sidebar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => voi
         ))}
       </nav>
 
-      <div className="px-6 py-4 text-xs text-white/50 border-t border-white/10">
-        Prototype Phase &middot; Sandbox mode
+      <div className="border-t border-white/10 px-4 py-4 space-y-3">
+        <div className="px-2">
+          <p className="truncate text-sm font-medium text-white">{admin.email}</p>
+          <p className="text-xs text-white/60">
+            {roleLabel[admin.role]}
+            {admin.region ? ` · ${admin.region.charAt(0) + admin.region.slice(1).toLowerCase()}` : ""}
+          </p>
+        </div>
+        <button
+          onClick={onLogout}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-white/85 transition-colors hover:bg-white/10"
+        >
+          <LogOut size={18} />
+          Sign out
+        </button>
+        <p className="px-2 text-xs text-white/40">Prototype Phase · Sandbox mode</p>
       </div>
     </aside>
   );

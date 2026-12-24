@@ -1,4 +1,4 @@
-import type { TransactionWithMeter } from "shared";
+import { formatNumber, type TransactionWithMeter } from "shared";
 import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "./ui/table";
 import { Badge } from "./ui/badge";
@@ -35,8 +35,8 @@ export function TransactionsTable({ transactions }: { transactions: TransactionW
                 <TableRow key={t.id}>
                   <TableCell className="font-mono text-xs text-gray-500">{t.reference}</TableCell>
                   <TableCell className="font-mono">{t.meter.meterNumber}</TableCell>
-                  <TableCell>{Number(t.amountMWK).toLocaleString()}</TableCell>
-                  <TableCell>{t.units}</TableCell>
+                  <TableCell>{formatNumber(t.amountMWK)}</TableCell>
+                  <TableCell>{formatNumber(t.units)}</TableCell>
                   <TableCell>
                     <Badge variant={statusVariant[t.status]}>{t.status}</Badge>
                   </TableCell>

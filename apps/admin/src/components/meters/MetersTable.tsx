@@ -1,13 +1,13 @@
 import type { Meter } from "shared";
-import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "./ui/table";
-import { Badge } from "./ui/badge";
+import { Card, CardHeader, CardTitle, CardContent } from "../ui/card";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "../ui/table";
+import { Badge } from "../ui/badge";
 
 export function MetersTable({ meters }: { meters: Meter[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>All Registered Meters</CardTitle>
+        <CardTitle>All Provisioned Meters</CardTitle>
       </CardHeader>
       <CardContent className="p-0">
         {meters.length === 0 ? (
@@ -19,7 +19,7 @@ export function MetersTable({ meters }: { meters: Meter[] }) {
                 <TableHead>Meter Number</TableHead>
                 <TableHead>Customer</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Registered</TableHead>
+                <TableHead>Provisioned</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -30,7 +30,7 @@ export function MetersTable({ meters }: { meters: Meter[] }) {
                   <TableCell>
                     <Badge variant={m.status === "ACTIVE" ? "active" : "suspended"}>{m.status}</Badge>
                   </TableCell>
-                  <TableCell>{new Date(m.registeredAt).toLocaleDateString()}</TableCell>
+                  <TableCell>{new Date(m.provisionedAt).toLocaleDateString()}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

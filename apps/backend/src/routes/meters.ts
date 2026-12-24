@@ -34,6 +34,37 @@ router.post("/provision", async (req, res) => {
   res.status(201).json(meter);
 });
 
+// GET /api/meters/preview?meterNumber=... — PUBLIC: used by the mobile
+// register screen to show the ESCOM record name before the account exists.
+// Returns only what's needed to confirm the meter; never leaks other accounts.
+router.get("/preview", async (req, res) => {
+  const { meterNumber } = req.query;
+  if (!meterNumber) {
+    return res.status(400).json({ error: "meterNumber query param is required" });
+  }
+
+  const meter = await prisma.meter.findUnique({
+    where: { meterNumber: String(meterNumber) },
+  });
+
+  if (!meter) {
+    return res.status(404).json({ error: "This meter number is not recognised. Please confirm it with ESCOM." });
+  }
+  if (meter.status === "SUSPENDED") {
+    return res.status(409).json({ error: "This meter is suspended. Please contact ESCOM." });
+  }
+  if (meter.customerId) {
+    return res.status(409).json({ error: "This meter is already linked to an account" });
+  }
+
+  res.json({
+    meterNumber: meter.meterNumber,
+    customerName: meter.customerName,
+    region: meter.region,
+    accountNumber: meter.accountNumber,
+  });
+});
+
 // POST /api/meters/claim — CUSTOMER: links an already-provisioned meter
 // to their account. Does not create new meters.
 router.post("/claim", async (req, res) => {

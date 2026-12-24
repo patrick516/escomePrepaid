@@ -1,0 +1,135 @@
+import { Router } from "express";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { prisma } from "../db";
+import { JWT_SECRET } from "../middleware/auth";
+
+const router = Router();
+
+// --- Admin login (web portal) ---
+router.post("/login", async (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({ error: "email and password are required" });
+  }
+
+  const admin = await prisma.admin.findUnique({ where: { email } });
+  if (!admin) {
+    return res.status(401).json({ error: "Invalid email or password" });
+  }
+
+  const valid = await bcrypt.compare(password, admin.passwordHash);
+  if (!valid) {
+    return res.status(401).json({ error: "Invalid email or password" });
+  }
+
+  const token = jwt.sign(
+    { id: admin.id, role: admin.role, region: admin.region },
+    JWT_SECRET,
+    { expiresIn: "12h" }
+  );
+
+  res.json({
+    token,
+    admin: { id: admin.id, email: admin.email, role: admin.role, region: admin.region },
+  });
+});
+
+// --- Customer register (mobile app) ---
+// First-time flow: the customer enters their METER NUMBER (provisioned by
+// admin on the web portal). We validate it, pull the name from ESCOM's
+// record, then create the account and claim the meter in one step.
+// Phone is only the login credential — not how you identify yourself.
+router.post("/customer/register", async (req, res) => {
+  const { meterNumber, phone, password } = req.body;
+
+  if (!meterNumber || !phone || !password) {
+    return res.status(400).json({ error: "meterNumber, phone, and password are required" });
+  }
+
+  if (String(password).length < 8) {
+    return res.status(400).json({ error: "Password must be at least 8 characters" });
+  }
+  if (!/^\+265\d{9}$/.test(phone)) {
+    return res.status(400).json({ error: "Phone must be +265 followed by exactly 9 digits" });
+  }
+
+  // 1. Meter must exist and be provisioned by admin
+  const meter = await prisma.meter.findUnique({ where: { meterNumber: String(meterNumber) } });
+  if (!meter) {
+    return res.status(404).json({ error: "This meter number is not recognised. Please confirm it with ESCOM." });
+  }
+  if (meter.status === "SUSPENDED") {
+    return res.status(409).json({ error: "This meter is suspended. Please contact ESCOM." });
+  }
+
+  // 2. Meter must not already be linked to another account
+  if (meter.customerId) {
+    return res.status(409).json({ error: "This meter is already linked to another account" });
+  }
+
+  // 3. Phone must be unique
+  const existing = await prisma.customer.findUnique({ where: { phone } });
+  if (existing) {
+    return res.status(409).json({ error: "This phone number is already registered. Tap Sign in instead." });
+  }
+
+  // 4. Create account — name comes from ESCOM's provisioned record, not typed by user
+  const passwordHash = await bcrypt.hash(password, 10);
+  const customer = await prisma.customer.create({
+    data: { name: meter.customerName, phone, passwordHash },
+  });
+
+  // 5. Claim the meter in the same flow
+  await prisma.meter.update({
+    where: { id: meter.id },
+    data: { customerId: customer.id, claimedAt: new Date() },
+  });
+
+  const token = jwt.sign(
+    { id: customer.id, name: customer.name, phone: customer.phone },
+    JWT_SECRET,
+    { expiresIn: "30d" }
+  );
+
+  res.status(201).json({
+    token,
+    customer: { id: customer.id, name: customer.name, phone: customer.phone },
+  });
+});
+
+// --- Customer login (mobile app) ---
+router.post("/customer/login", async (req, res) => {
+  const { phone, password } = req.body;
+
+  if (!phone || !password) {
+    return res.status(400).json({ error: "phone and password are required" });
+  }
+  if (!/^\+265\d{9}$/.test(phone)) {
+    return res.status(400).json({ error: "Phone must be +265 followed by exactly 9 digits" });
+  }
+
+  const customer = await prisma.customer.findUnique({ where: { phone } });
+  if (!customer) {
+    return res.status(401).json({ error: "Invalid phone number or password" });
+  }
+
+  const valid = await bcrypt.compare(password, customer.passwordHash);
+  if (!valid) {
+    return res.status(401).json({ error: "Invalid phone number or password" });
+  }
+
+  const token = jwt.sign(
+    { id: customer.id, name: customer.name, phone: customer.phone },
+    JWT_SECRET,
+    { expiresIn: "30d" }
+  );
+
+  res.json({
+    token,
+    customer: { id: customer.id, name: customer.name, phone: customer.phone },
+  });
+});
+
+export default router;

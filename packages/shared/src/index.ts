@@ -2,6 +2,7 @@ export type MeterStatus = "ACTIVE" | "SUSPENDED";
 export type TransactionStatus = "PENDING" | "SUCCESS" | "FAILED";
 export type Region = "CENTRAL" | "NORTHERN" | "SOUTHERN" | "EASTERN";
 export type KRN = "KRN1" | "KRN2";
+export type AdminRole = "SUPER_ADMIN" | "REGION_ADMIN";
 
 export interface Customer {
   id: string;
@@ -23,6 +24,14 @@ export interface Meter {
   claimedAt: string | null;
 }
 
+export interface MeterLookup {
+  meterNumber: string;
+  customerName: string;
+  region: Region;
+  accountNumber: string | null;
+  alreadyClaimed: boolean;
+}
+
 export interface Transaction {
   id: string;
   meterId: string;
@@ -35,10 +44,53 @@ export interface Transaction {
   createdAt: string;
 }
 
+export interface Admin {
+  id: string;
+  email: string;
+  role: AdminRole;
+  region: Region | null;
+}
+
+export interface CustomerSession {
+  id: string;
+  name: string;
+  phone: string;
+}
+
+export interface AdminLoginResponse {
+  token: string;
+  admin: Admin;
+}
+
+export interface CustomerAuthResponse {
+  token: string;
+  customer: CustomerSession;
+}
+
 export interface CustomerWithMeters extends Customer {
   meters: Meter[];
 }
 
 export interface TransactionWithMeter extends Transaction {
   meter: Meter;
+}
+
+/** Group thousands with commas (en-US style): 3000 → "3,000". Accepts numbers or numeric strings. */
+export function formatNumber(value: number | string): string {
+  const n =
+    typeof value === "number" ? value : parseFloat(String(value).replace(/[^0-9.-]/g, ""));
+  if (!Number.isFinite(n)) return String(value ?? "");
+  return n.toLocaleString("en-US");
+}
+
+/** Format a money input while typing: digits in, "3,000" out. */
+export function formatAmountInput(raw: string): string {
+  const digits = raw.replace(/[^0-9]/g, "");
+  if (!digits) return "";
+  return Number(digits.replace(/^0+(?=\d)/, "")).toLocaleString("en-US");
+}
+
+/** MWK currency label: 5000 → "MK 5,000". */
+export function formatMWK(value: number | string): string {
+  return `MK ${formatNumber(value)}`;
 }

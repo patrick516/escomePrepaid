@@ -1,20 +1,27 @@
-import { useEffect, useState } from "react";
-import type { CustomerWithMeters, Meter, TransactionWithMeter } from "shared";
-import { getCustomers, getMeters, getTransactions } from "./api";
+import { useEffect, useState, useCallback } from "react";
+import type { Admin, CustomerWithMeters, Meter, TransactionWithMeter } from "shared";
+import { getCustomers, getMeters, getTransactions, UnauthorizedError } from "./api";
+import { getAdmin, getToken, clearSession } from "./lib/auth";
+import { LoginScreen } from "./components/LoginScreen";
 import { Sidebar, type Tab } from "./components/Sidebar";
 import { Dashboard } from "./components/Dashboard";
 import { CustomersTable } from "./components/CustomersTable";
-import { MetersTable } from "./components/MetersTable";
+import { MetersPage } from "./components/meters/MetersPage";
 import { TransactionsTable } from "./components/TransactionsTable";
+import { Settings } from "./components/Settings";
 
 const tabLabels: Record<Tab, string> = {
   dashboard: "Dashboard",
   customers: "Customers",
   meters: "Meters",
   transactions: "Transactions",
+  settings: "Settings",
 };
 
 function App() {
+  const [admin, setAdmin] = useState<Admin | null>(() =>
+    getToken() ? getAdmin() : null
+  );
   const [tab, setTab] = useState<Tab>("dashboard");
   const [customers, setCustomers] = useState<CustomerWithMeters[]>([]);
   const [meters, setMeters] = useState<Meter[]>([]);
@@ -22,20 +29,60 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    Promise.all([getCustomers(), getMeters(), getTransactions()])
+  const loadAll = useCallback(() => {
+    return Promise.all([getCustomers(), getMeters(), getTransactions()])
       .then(([c, m, t]) => {
         setCustomers(c);
         setMeters(m);
         setTransactions(t);
+        setError(null);
       })
-      .catch((err) => setError(err.message))
+      .catch((err) => {
+        if (err instanceof UnauthorizedError) {
+          setAdmin(null);
+          return;
+        }
+        setError(err.message);
+      })
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (admin) void loadAll();
+  }, [admin, loadAll]);
+
+  const refreshMeters = useCallback(() => {
+    getMeters()
+      .then(setMeters)
+      .catch((err) => {
+        if (err instanceof UnauthorizedError) setAdmin(null);
+        else setError(err.message);
+      });
+  }, []);
+
+  function handleLogout() {
+    clearSession();
+    setAdmin(null);
+    setTab("dashboard");
+    setCustomers([]);
+    setMeters([]);
+    setTransactions([]);
+  }
+
+  if (!admin) {
+    return (
+      <LoginScreen
+        onLoggedIn={(a) => {
+          setLoading(true);
+          setAdmin(a);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="flex min-h-screen bg-gray-50">
-      <Sidebar tab={tab} onChange={setTab} />
+      <Sidebar tab={tab} onChange={setTab} admin={admin} onLogout={handleLogout} />
 
       <div className="flex-1">
         <header className="flex items-center justify-between border-b border-gray-200 bg-white px-8 py-5">
@@ -55,8 +102,9 @@ function App() {
                 <Dashboard customers={customers} meters={meters} transactions={transactions} />
               )}
               {tab === "customers" && <CustomersTable customers={customers} />}
-              {tab === "meters" && <MetersTable meters={meters} />}
+              {tab === "meters" && <MetersPage meters={meters} onRefresh={refreshMeters} />}
               {tab === "transactions" && <TransactionsTable transactions={transactions} />}
+              {tab === "settings" && <Settings />}
             </>
           )}
         </main>
