@@ -1,11 +1,20 @@
 import { useCallback, useMemo, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useFocusEffect, type CompositeNavigationProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { X } from "lucide-react-native";
 import { formatMWK, formatNumber, type Meter, type TransactionWithMeter } from "shared";
 import { getMyMeters, getMyTransactions, UnauthorizedError } from "../api";
-import { colors, spacing } from "../theme";
+import { colors, radius, spacing } from "../theme";
 import { Card } from "../components/Card";
 import { Badge } from "../components/Badge";
 import { EmptyState } from "../components/EmptyState";
@@ -38,6 +47,8 @@ export function HomeScreen({
   const [error, setError] = useState<string | null>(null);
   // Default view: today only — keeps the dashboard readable as history grows.
   const [filter, setFilter] = useState<DateFilter>(defaultDateFilter);
+  // "See all" opens this sheet with the full list for the active filter.
+  const [showAll, setShowAll] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -65,10 +76,30 @@ export function HomeScreen({
 
   const filtered = useMemo(() => filterByDate(transactions, filter), [transactions, filter]);
   const years = useMemo(() => yearsIn(transactions), [transactions]);
-  const recent = filtered.slice(0, 5);
+  const recent = filtered.slice(0, 2);
   const totalSpent = filtered
     .filter((t) => t.status === "SUCCESS")
     .reduce((sum, t) => sum + Number(t.amountMWK), 0);
+
+  function renderTx(t: TransactionWithMeter) {
+    return (
+      <Card key={t.id}>
+        <View style={styles.rowBetween}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.txAmount}>{formatMWK(t.amountMWK)}</Text>
+            <Text style={styles.txMeta}>
+              {t.meter.meterNumber} · {formatNumber(t.units)} units
+            </Text>
+            <Text style={styles.txDate}>{new Date(t.createdAt).toLocaleString()}</Text>
+          </View>
+          <Badge
+            label={t.status}
+            tone={t.status === "SUCCESS" ? "success" : t.status === "FAILED" ? "failed" : "pending"}
+          />
+        </View>
+      </Card>
+    );
+  }
 
   return (
     <ScrollView
@@ -145,9 +176,11 @@ export function HomeScreen({
 
       <View style={styles.rowBetween}>
         <Text style={styles.sectionTitle}>Recent activity</Text>
-        <Text style={styles.linkSmall} onPress={() => navigation.navigate("History")}>
-          See all
-        </Text>
+        {filtered.length > 0 && (
+          <Text style={styles.linkSmall} onPress={() => setShowAll(true)}>
+            See all
+          </Text>
+        )}
       </View>
 
       {recent.length === 0 ? (
@@ -158,25 +191,53 @@ export function HomeScreen({
           />
         </Card>
       ) : (
-        recent.map((t) => (
-          <Card key={t.id}>
-            <View style={styles.rowBetween}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.txAmount}>{formatMWK(t.amountMWK)}</Text>
-                <Text style={styles.txMeta}>
-                  {t.meter.meterNumber} · {formatNumber(t.units)} units
-                </Text>
-              </View>
-              <Badge
-                label={t.status}
-                tone={t.status === "SUCCESS" ? "success" : t.status === "FAILED" ? "failed" : "pending"}
-              />
-            </View>
-          </Card>
-        ))
+        recent.map((t) => renderTx(t))
       )}
 
       <View style={{ height: spacing.xl }} />
+
+      {/* Full list for the active date filter — opened from "See all". */}
+      <Modal
+        visible={showAll}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowAll(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>All activity</Text>
+              <Pressable
+                hitSlop={8}
+                onPress={() => setShowAll(false)}
+                accessibilityLabel="Close"
+                style={({ pressed }) => [styles.modalClose, pressed && { opacity: 0.5 }]}
+              >
+                <X size={20} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+
+            <DateFilterBar value={filter} onChange={setFilter} years={years} />
+
+            <ScrollView
+              style={styles.modalList}
+              contentContainerStyle={styles.modalListContent}
+              showsVerticalScrollIndicator={false}
+            >
+              {filtered.length === 0 ? (
+                <Card>
+                  <EmptyState
+                    title="No purchases in this period"
+                    subtitle="Try another date filter to see more activity."
+                  />
+                </Card>
+              ) : (
+                filtered.map((t) => renderTx(t))
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -238,4 +299,38 @@ const styles = StyleSheet.create({
   },
   txAmount: { fontSize: 16, fontWeight: "700", color: colors.text },
   txMeta: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+  txDate: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "flex-end",
+  },
+  modalSheet: {
+    backgroundColor: colors.background,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
+    maxHeight: "85%",
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
+  },
+  modalTitle: { fontSize: 18, fontWeight: "800", color: colors.text },
+  modalClose: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.full,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modalList: { marginTop: spacing.sm },
+  modalListContent: { gap: spacing.sm, paddingBottom: spacing.md },
 });
