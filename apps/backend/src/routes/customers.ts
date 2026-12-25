@@ -10,8 +10,14 @@ router.get("/", async (_req, res) => {
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
-      name: true,
+      firstName: true,
+      lastName: true,
       phone: true,
+      nationalId: true,
+      district: true,
+      address: true,
+      serviceCategory: true,
+      tariffCode: true,
       createdAt: true,
       meters: true,
     },
@@ -22,10 +28,10 @@ router.get("/", async (_req, res) => {
 // POST /api/customers — create a customer with password (admin-created accounts).
 // Mobile self-registration goes through /api/auth/customer/register instead.
 router.post("/", async (req, res) => {
-  const { name, phone, password } = req.body;
+  const { firstName, lastName, phone, password } = req.body;
 
-  if (!name || !phone || !password) {
-    return res.status(400).json({ error: "name, phone, and password are required" });
+  if (!firstName || !lastName || !phone || !password) {
+    return res.status(400).json({ error: "firstName, lastName, phone, and password are required" });
   }
   if (!/^\+265\d{9}$/.test(phone)) {
     return res.status(400).json({ error: "Phone must be +265 followed by exactly 9 digits" });
@@ -38,8 +44,19 @@ router.post("/", async (req, res) => {
 
   const passwordHash = await bcrypt.hash(password, 10);
   const customer = await prisma.customer.create({
-    data: { name, phone, passwordHash },
-    select: { id: true, name: true, phone: true, createdAt: true },
+    data: { firstName, lastName, phone, passwordHash },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      phone: true,
+      nationalId: true,
+      district: true,
+      address: true,
+      serviceCategory: true,
+      tariffCode: true,
+      createdAt: true,
+    },
   });
 
   res.status(201).json(customer);

@@ -8,6 +8,10 @@ import adminMetersRouter from "./routes/admin/meters";
 import adminCustomersRouter from "./routes/admin/customers";
 import adminTransactionsRouter from "./routes/admin/transactions";
 import adminAdminsRouter from "./routes/admin/admins";
+import adminSettingsRouter from "./routes/admin/settings";
+import adminSearchRouter from "./routes/admin/search";
+import adminStatsRouter from "./routes/admin/stats";
+import adminRegionsRouter from "./routes/admin/regions";
 import customerMetersRouter from "./routes/customer/meters";
 import customerPurchasesRouter from "./routes/customer/purchases";
 
@@ -31,5 +35,9 @@ app.use("/api/admin/meters", adminMetersRouter);
 app.use("/api/admin/customers", adminCustomersRouter);
 app.use("/api/admin/transactions", adminTransactionsRouter);
 app.use("/api/admin/admins", adminAdminsRouter);
+app.use("/api/admin/settings", adminSettingsRouter);
+app.use("/api/admin/search", adminSearchRouter);
+app.use("/api/admin/stats", adminStatsRouter);
+app.use("/api/admin/regions", adminRegionsRouter);
 
 app.get("/health", (_req, res) => res.json({ ok: true }));

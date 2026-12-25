@@ -8,12 +8,27 @@ generator client {
 }
 
 model Customer {
-  id           String   @id @default(cuid())
-  name         String
-  phone        String   @unique
-  passwordHash String
-  createdAt    DateTime @default(now())
-  meters       Meter[]
+  id             String        @id @default(cuid())
+  firstName      String
+  lastName       String
+  phone          String        @unique
+  // ESCOM intake extras — all optional, captured at meter configuration.
+  nationalId     String?
+  district       String?
+  address        String?
+  serviceCategory ServiceCategory?
+  tariffCode     String?
+  passwordHash   String
+  createdAt      DateTime      @default(now())
+  meters         Meter[]
+}
+
+enum ServiceCategory {
+  DOMESTIC
+  GENERAL
+  INDUSTRIAL
+  AGRICULTURE
+  ESSENTIAL
 }
 
 model Admin {
@@ -42,6 +57,9 @@ model Meter {
   customerName  String
   region        Region
   krn           KRN           @default(KRN2)
+  // STS config: tariff index (TI, 00–99) and supply group code (SGC).
+  tariffIndex   String        @default("01")
+  sgc           String?
   status        MeterStatus   @default(ACTIVE)
   // Last-known units credited to this meter (from entered/Phase-2 tokens).
   // Never a live reading — labelled as "last known" in the UI (NFR1).
@@ -89,4 +107,18 @@ enum TransactionStatus {
   PENDING
   SUCCESS
   FAILED
+}
+
+// Singleton app settings (single row, id = "global").
+model SystemSetting {
+  id          String       @id @default("global")
+  // SANDBOX: sandbox vending works. LIVE: purchases are rejected until the
+  // real ESCOM vendor integration exists (honest gate, not a fake toggle).
+  vendingMode VendingMode  @default(SANDBOX)
+  updatedAt   DateTime     @updatedAt
+}
+
+enum VendingMode {
+  SANDBOX
+  LIVE
 }

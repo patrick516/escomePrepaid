@@ -1,10 +1,13 @@
 import type {
   AdminSummary,
-  CustomerWithMeters,
   AdminLoginResponse,
+  AppSettings,
+  Customer,
+  CustomerProfile,
   Meter,
   Region,
   KRN,
+  ServiceCategory,
   TransactionWithMeter,
 } from "shared";
 import { getToken, clearSession } from "./lib/auth";
@@ -51,24 +54,90 @@ export function login(email: string, password: string): Promise<AdminLoginRespon
   });
 }
 
-export function getCustomers(): Promise<CustomerWithMeters[]> {
-  return request<CustomerWithMeters[]>("/api/admin/customers");
+// --- Shared pagination shape returned by list endpoints ---
+export interface Paged<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
 }
 
-export function getMeters(): Promise<Meter[]> {
-  return request<Meter[]>("/api/admin/meters");
+export interface PageQuery {
+  q?: string;
+  page?: number;
+  limit?: number;
 }
 
-export function getTransactions(): Promise<TransactionWithMeter[]> {
-  return request<TransactionWithMeter[]>("/api/admin/transactions");
+function qs(params: object): string {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && String(v).trim() !== "") sp.set(k, String(v));
+  }
+  const s = sp.toString();
+  return s ? `?${s}` : "";
+}
+
+// --- Customers ---
+export function getCustomers(query: PageQuery = {}): Promise<Paged<Customer & { meters: Meter[] }>> {
+  return request(`/api/admin/customers${qs(query)}`);
+}
+
+export function getCustomer(id: string): Promise<
+  CustomerProfile & { transactions: TransactionWithMeter[] }
+> {
+  return request(`/api/admin/customers/${id}`);
+}
+
+export interface CustomerUpdate {
+  firstName?: string;
+  lastName?: string;
+  nationalId?: string | null;
+  district?: string | null;
+  address?: string | null;
+  serviceCategory?: ServiceCategory | null;
+  tariffCode?: string | null;
+}
+
+export function updateCustomer(id: string, data: CustomerUpdate): Promise<Customer> {
+  return request(`/api/admin/customers/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+// --- Meters ---
+export function getMeters(query: PageQuery = {}): Promise<Paged<Meter>> {
+  return request(`/api/admin/meters${qs(query)}`);
+}
+
+export interface MeterDetail extends Meter {
+  customer: Customer | null;
+  transactions: TransactionWithMeter[];
+}
+
+export function getMeter(id: string): Promise<MeterDetail> {
+  return request(`/api/admin/meters/${id}`);
+}
+
+export interface ProvisionCustomerInput {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  nationalId?: string;
+  district?: string;
+  address?: string;
+  serviceCategory?: ServiceCategory;
+  tariffCode?: string;
 }
 
 export interface ProvisionMeterInput {
   meterNumber: string;
-  customerName: string;
   region: Region;
   accountNumber?: string;
   krn?: KRN;
+  tariffIndex?: string;
+  sgc?: string;
+  customer?: ProvisionCustomerInput;
 }
 
 export function provisionMeter(input: ProvisionMeterInput): Promise<Meter> {
@@ -76,6 +145,95 @@ export function provisionMeter(input: ProvisionMeterInput): Promise<Meter> {
     method: "POST",
     body: JSON.stringify(input),
   });
+}
+
+// --- Transactions ---
+export interface TransactionQuery extends PageQuery {
+  status?: string;
+  from?: string;
+  to?: string;
+}
+
+export function getTransactions(
+  query: TransactionQuery = {}
+): Promise<Paged<TransactionWithMeter>> {
+  return request(`/api/admin/transactions${qs(query)}`);
+}
+
+// --- Settings (vending mode) ---
+export function getSettings(): Promise<AppSettings> {
+  return request("/api/admin/settings");
+}
+
+export function setVendingMode(vendingMode: "SANDBOX" | "LIVE"): Promise<AppSettings> {
+  return request("/api/admin/settings", {
+    method: "PUT",
+    body: JSON.stringify({ vendingMode }),
+  });
+}
+
+// --- Dashboard stats ---
+export interface DashboardStats {
+  kpis: {
+    customers: number;
+    meters: number;
+    transactions: number;
+    revenue: number;
+    failed: number;
+  };
+  monthlyRevenue: { month: string; revenue: number }[];
+  cumulative: { month: string; cumulative: number }[];
+  regionRevenue: { region: Region; revenue: number }[];
+  regionCustomers: { region: Region; count: number }[];
+  txnsPerDay: { day: string; count: number }[];
+  statusBreakdown: { status: string; count: number }[];
+}
+
+export function getStats(query: { from?: string; to?: string } = {}): Promise<DashboardStats> {
+  return request(`/api/admin/stats${qs(query)}`);
+}
+
+// --- Region overview (Settings cards) ---
+export interface RegionSummary {
+  region: Region;
+  admins: AdminSummary[];
+  meters: number;
+  customers: number;
+  revenue: number;
+}
+
+export function getRegions(): Promise<{ regions: RegionSummary[]; totalCustomers: number }> {
+  return request("/api/admin/regions");
+}
+
+// --- Global search ---
+export interface SearchResults {
+  customers: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    phone: string;
+    district: string | null;
+  }[];
+  meters: {
+    id: string;
+    meterNumber: string;
+    customerName: string;
+    region: Region;
+    status: string;
+  }[];
+  transactions: {
+    id: string;
+    reference: string;
+    amountMWK: number;
+    status: string;
+    createdAt: string;
+    meter: { meterNumber: string };
+  }[];
+}
+
+export function globalSearch(q: string): Promise<SearchResults> {
+  return request(`/api/admin/search${qs({ q })}`);
 }
 
 // --- Admin management (Super Admin only; credentials are never returned) ---

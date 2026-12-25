@@ -3,11 +3,24 @@ export type TransactionStatus = "PENDING" | "SUCCESS" | "FAILED";
 export type Region = "CENTRAL" | "NORTHERN" | "SOUTHERN" | "EASTERN";
 export type KRN = "KRN1" | "KRN2";
 export type AdminRole = "SUPER_ADMIN" | "REGION_ADMIN";
+export type ServiceCategory =
+  | "DOMESTIC"
+  | "GENERAL"
+  | "INDUSTRIAL"
+  | "AGRICULTURE"
+  | "ESSENTIAL";
+export type VendingMode = "SANDBOX" | "LIVE";
 
 export interface Customer {
   id: string;
-  name: string;
+  firstName: string;
+  lastName: string;
   phone: string;
+  nationalId: string | null;
+  district: string | null;
+  address: string | null;
+  serviceCategory: ServiceCategory | null;
+  tariffCode: string | null;
   createdAt: string;
 }
 
@@ -19,6 +32,10 @@ export interface Meter {
   customerName: string;
   region: Region;
   krn: KRN;
+  /** STS tariff index (00–99). */
+  tariffIndex: string;
+  /** STS supply group code. */
+  sgc: string | null;
   status: MeterStatus;
   /** Last-known units credited (entered tokens / Phase-2). Not a live reading. */
   unitsBalance: number;
@@ -75,6 +92,16 @@ export interface CustomerSession {
   id: string;
   name: string;
   phone: string;
+}
+
+/** Full customer profile (admin detail view). */
+export interface CustomerProfile extends Customer {
+  meters: Meter[];
+}
+
+/** Vending mode setting (singleton). */
+export interface AppSettings {
+  vendingMode: VendingMode;
 }
 
 export interface AdminLoginResponse {

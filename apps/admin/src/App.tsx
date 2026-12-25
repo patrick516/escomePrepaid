@@ -1,6 +1,6 @@
-import { useEffect, useState, useCallback } from "react";
-import type { Admin, CustomerWithMeters, Meter, TransactionWithMeter } from "shared";
-import { getCustomers, getMeters, getTransactions, UnauthorizedError } from "./api";
+import { useCallback, useEffect, useState } from "react";
+import type { Admin, VendingMode } from "shared";
+import { getSettings, UnauthorizedError } from "./api";
 import {
   getAdmin,
   getToken,
@@ -17,6 +17,7 @@ import { MetersPage } from "./components/meters/MetersPage";
 import { TransactionsTable } from "./components/TransactionsTable";
 import { AdminsPage } from "./components/AdminsPage";
 import { Settings } from "./components/Settings";
+import { GlobalSearch, type SearchPick } from "./components/GlobalSearch";
 
 const tabLabels: Record<Tab, string> = {
   dashboard: "Dashboard",
@@ -27,6 +28,13 @@ const tabLabels: Record<Tab, string> = {
   settings: "Settings",
 };
 
+/** What a global-search pick should open once we navigate to its tab. */
+interface Focus {
+  customerId?: string;
+  meterId?: string;
+  transactionId?: string;
+}
+
 function App() {
   const [admin, setAdmin] = useState<Admin | null>(() =>
     getToken() ? getAdmin() : null
@@ -35,59 +43,58 @@ function App() {
   // their own before the portal unlocks.
   const [mustChange, setMustChange] = useState<boolean>(() => getMustChangePassword());
   const [tab, setTab] = useState<Tab>("dashboard");
-  const [customers, setCustomers] = useState<CustomerWithMeters[]>([]);
-  const [meters, setMeters] = useState<Meter[]>([]);
-  const [transactions, setTransactions] = useState<TransactionWithMeter[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [vendingMode, setVendingMode] = useState<VendingMode | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Search picks: navigate to the tab, then open the detail view once.
+  const [focus, setFocus] = useState<Focus>({});
 
-  const loadAll = useCallback(() => {
-    return Promise.all([getCustomers(), getMeters(), getTransactions()])
-      .then(([c, m, t]) => {
-        setCustomers(c);
-        setMeters(m);
-        setTransactions(t);
-        setError(null);
-      })
-      .catch((err) => {
-        if (err instanceof UnauthorizedError) {
-          setAdmin(null);
-          return;
-        }
-        setError(err.message);
-      })
-      .finally(() => setLoading(false));
-  }, []);
+  // Stable identity — pages keep it in useCallback deps (avoids refetch loops).
+  const handleSessionExpired = useCallback(() => setAdmin(null), []);
+  const clearFocus = useCallback(() => setFocus({}), []);
 
+  // Load the real vending mode for the header badge.
   useEffect(() => {
-    // Don't load portal data until the invited admin has set their own password.
-    if (admin && !mustChange) void loadAll();
-  }, [admin, mustChange, loadAll]);
-
-  const refreshMeters = useCallback(() => {
-    getMeters()
-      .then(setMeters)
+    if (!admin || mustChange) return;
+    getSettings()
+      .then((s) => setVendingMode(s.vendingMode))
       .catch((err) => {
         if (err instanceof UnauthorizedError) setAdmin(null);
-        else setError(err.message);
+        else setError(err instanceof Error ? err.message : "Could not load settings");
       });
-  }, []);
+  }, [admin, mustChange]);
 
   function handleLogout() {
     clearSession();
     setAdmin(null);
     setMustChange(false);
     setTab("dashboard");
-    setCustomers([]);
-    setMeters([]);
-    setTransactions([]);
+    setVendingMode(null);
+    setFocus({});
+  }
+
+  function handleTabChange(next: Tab) {
+    setTab(next);
+    setFocus({});
+  }
+
+  function handleSearchPick(pick: SearchPick) {
+    if (pick.type === "customer") {
+      setFocus({ customerId: pick.id });
+      setTab("customers");
+    } else if (pick.type === "meter") {
+      setFocus({ meterId: pick.id });
+      setTab("meters");
+    } else {
+      setFocus({ transactionId: pick.id });
+      setTab("transactions");
+    }
   }
 
   if (!admin) {
     return (
       <LoginScreen
         onLoggedIn={(a, needsPasswordChange) => {
-          setLoading(true);
+          setError(null);
           setMustChangePassword(needsPasswordChange);
           setMustChange(needsPasswordChange);
           setAdmin(a);
@@ -104,7 +111,6 @@ function App() {
         onPasswordChanged={() => {
           setMustChangePassword(false);
           setMustChange(false);
-          setLoading(true);
         }}
       />
     );
@@ -112,33 +118,69 @@ function App() {
 
   return (
     <div className="flex min-h-screen bg-gray-50">
-      <Sidebar tab={tab} onChange={setTab} admin={admin} onLogout={handleLogout} />
+      <Sidebar tab={tab} onChange={handleTabChange} admin={admin} onLogout={handleLogout} />
 
       <div className="flex-1">
-        <header className="flex items-center justify-between border-b border-gray-200 bg-white px-8 py-5">
-          <h1 className="text-xl font-bold text-gray-900">{tabLabels[tab]}</h1>
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800">
-            Sandbox mode
+        <header className="flex items-center gap-6 border-b border-gray-200 bg-white px-8 py-4">
+          <h1 className="shrink-0 text-xl font-bold text-gray-900">{tabLabels[tab]}</h1>
+
+          <div className="flex flex-1 justify-center">
+            <GlobalSearch tab={tab} onPick={handleSearchPick} />
+          </div>
+
+          <span
+            className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
+              vendingMode === "LIVE"
+                ? "bg-green-100 text-green-800"
+                : "bg-amber-100 text-amber-800"
+            }`}
+          >
+            {vendingMode === "LIVE" ? "Live mode" : "Sandbox mode"}
           </span>
         </header>
 
         <main className="p-8">
-          {loading && <p className="text-gray-500">Loading...</p>}
-          {error && <p className="text-red-600">Error: {error}</p>}
+          {error && <p className="mb-4 text-red-600">Error: {error}</p>}
 
-          {!loading && !error && (
-            <>
-              {tab === "dashboard" && (
-                <Dashboard customers={customers} meters={meters} transactions={transactions} />
-              )}
-              {tab === "customers" && <CustomersTable customers={customers} />}
-              {tab === "meters" && <MetersPage meters={meters} onRefresh={refreshMeters} />}
-              {tab === "transactions" && <TransactionsTable transactions={transactions} />}
-              {tab === "admins" && admin.role === "SUPER_ADMIN" && (
-                <AdminsPage currentAdmin={admin} onSessionExpired={() => setAdmin(null)} />
-              )}
-              {tab === "settings" && <Settings />}
-            </>
+          {tab === "dashboard" && (
+            <Dashboard
+              isSuper={admin.role === "SUPER_ADMIN"}
+              vendingMode={vendingMode}
+              onSessionExpired={handleSessionExpired}
+            />
+          )}
+          {tab === "customers" && (
+            <CustomersTable
+              key={focus.customerId ?? "customers"}
+              openCustomerId={focus.customerId}
+              onClosed={clearFocus}
+              onSessionExpired={handleSessionExpired}
+            />
+          )}
+          {tab === "meters" && (
+            <MetersPage
+              key={focus.meterId ?? "meters"}
+              openMeterId={focus.meterId}
+              onClosed={clearFocus}
+              onSessionExpired={handleSessionExpired}
+            />
+          )}
+          {tab === "transactions" && (
+            <TransactionsTable
+              key={focus.transactionId ?? "transactions"}
+              openTransactionId={focus.transactionId}
+              onSessionExpired={handleSessionExpired}
+            />
+          )}
+          {tab === "admins" && admin.role === "SUPER_ADMIN" && (
+            <AdminsPage currentAdmin={admin} onSessionExpired={handleSessionExpired} />
+          )}
+          {tab === "settings" && (
+            <Settings
+              admin={admin}
+              onModeChanged={setVendingMode}
+              onSessionExpired={handleSessionExpired}
+            />
           )}
         </main>
       </div>

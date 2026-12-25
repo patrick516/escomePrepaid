@@ -117,9 +117,17 @@ router.post("/customer/register", async (req, res) => {
 
   // 4. Create account — name comes from ESCOM's provisioned record, not typed by user
   const passwordHash = await bcrypt.hash(password, 10);
+  const [firstName, ...rest] = meter.customerName.trim().split(/\s+/);
   const customer = await prisma.customer.create({
-    data: { name: meter.customerName, phone, passwordHash },
+    data: {
+      firstName: firstName || meter.customerName,
+      lastName: rest.join(" "),
+      phone,
+      passwordHash,
+    },
   });
+
+  const displayName = `${customer.firstName} ${customer.lastName}`.trim();
 
   // 5. Claim the meter in the same flow
   await prisma.meter.update({
@@ -128,14 +136,14 @@ router.post("/customer/register", async (req, res) => {
   });
 
   const token = jwt.sign(
-    { id: customer.id, name: customer.name, phone: customer.phone },
+    { id: customer.id, name: displayName, phone: customer.phone },
     JWT_SECRET,
     { expiresIn: "30d" }
   );
 
   res.status(201).json({
     token,
-    customer: { id: customer.id, name: customer.name, phone: customer.phone },
+    customer: { id: customer.id, name: displayName, phone: customer.phone },
   });
 });
 
@@ -160,15 +168,17 @@ router.post("/customer/login", async (req, res) => {
     return res.status(401).json({ error: "Invalid phone number or password" });
   }
 
+  const displayName = `${customer.firstName} ${customer.lastName}`.trim();
+
   const token = jwt.sign(
-    { id: customer.id, name: customer.name, phone: customer.phone },
+    { id: customer.id, name: displayName, phone: customer.phone },
     JWT_SECRET,
     { expiresIn: "30d" }
   );
 
   res.json({
     token,
-    customer: { id: customer.id, name: customer.name, phone: customer.phone },
+    customer: { id: customer.id, name: displayName, phone: customer.phone },
   });
 });
 

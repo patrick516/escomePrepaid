@@ -31,6 +31,16 @@ router.post("/", async (req: CustomerAuthedRequest, res) => {
     return res.status(400).json({ error: "Minimum purchase is MK 500" });
   }
 
+  // LIVE mode gate: the real ESCOM vendor integration doesn't exist yet, so
+  // instead of issuing sandbox tokens we honestly reject the purchase.
+  const setting = await prisma.systemSetting.findUnique({ where: { id: "global" } });
+  if (setting?.vendingMode === "LIVE") {
+    return res.status(409).json({
+      error:
+        "Purchasing is temporarily unavailable — the system is in Live mode and the ESCOM vending connection is not yet active.",
+    });
+  }
+
   const meter = await prisma.meter.findUnique({ where: { id: meterId } });
 
   if (!meter) {
