@@ -1,6 +1,7 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, type ReactNode } from "react";
 import { ActivityIndicator, View, StyleSheet } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
 import type { CustomerSession } from "shared";
 import { getCustomer, getToken, clearSession } from "./src/lib/auth";
 import { AuthScreen } from "./src/screens/AuthScreen";
@@ -45,32 +46,38 @@ export default function App() {
     setAuthState("signedOut");
   }, []);
 
+  // SafeAreaProvider feeds the bottom tab bar its insets — without it the
+  // bar sits flush against the Android system navigation and the last tab
+  // (Profile) is covered by the system buttons.
+  let content: ReactNode;
   if (authState === "loading") {
-    return (
+    content = (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color={colors.green} />
       </View>
     );
-  }
-
-  if (authState === "signedOut" || !customer) {
-    return (
+  } else if (authState === "signedOut" || !customer) {
+    content = (
       <>
         <AuthScreen onLoggedIn={handleLoggedIn} />
+        <StatusBar style="light" />
+      </>
+    );
+  } else {
+    content = (
+      <>
+        <RootNavigator
+          customer={customer}
+          onSessionExpired={handleSessionExpired}
+          onLogout={handleLogout}
+        />
         <StatusBar style="light" />
       </>
     );
   }
 
   return (
-    <>
-      <RootNavigator
-        customer={customer}
-        onSessionExpired={handleSessionExpired}
-        onLogout={handleLogout}
-      />
-      <StatusBar style="light" />
-    </>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>{content}</SafeAreaProvider>
   );
 }
 

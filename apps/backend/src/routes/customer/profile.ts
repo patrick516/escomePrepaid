@@ -2,6 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../../db";
 import { requireCustomerAuth, type CustomerAuthedRequest } from "../../middleware/customerAuth";
+import { validatePin } from "../../lib/pin";
 
 const router = Router();
 router.use(requireCustomerAuth);
@@ -56,14 +57,15 @@ router.post("/avatar", async (req: CustomerAuthedRequest, res) => {
   res.json({ avatar: updated.avatar });
 });
 
-// POST /api/customer/profile/change-pin — rotate the 8-digit sign-in PIN.
+// POST /api/customer/profile/change-pin — rotate the sign-in PIN.
 // Body: { currentPin, newPin }
 router.post("/change-pin", async (req: CustomerAuthedRequest, res) => {
   const currentPin = String(req.body?.currentPin ?? "");
   const newPin = String(req.body?.newPin ?? "");
 
-  if (!/^\d{8}$/.test(newPin)) {
-    return res.status(400).json({ error: "New PIN must be exactly 8 digits" });
+  const pinError = validatePin(newPin);
+  if (pinError) {
+    return res.status(400).json({ error: pinError });
   }
   if (currentPin === newPin) {
     return res.status(400).json({ error: "New PIN must be different from the current one" });

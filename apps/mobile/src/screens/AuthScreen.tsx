@@ -11,6 +11,7 @@ import {
 import type { MeterPreview } from "shared";
 import { login, previewMeter, register } from "../api";
 import { saveSession } from "../lib/auth";
+import { validatePin } from "../lib/pin";
 import { colors, radius, spacing } from "../theme";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
@@ -18,8 +19,6 @@ import { PhoneInput } from "../components/PhoneInput";
 import { PasswordInput } from "../components/PasswordInput";
 
 type Mode = "login" | "register";
-
-const PIN_RE = /^\d{8}$/;
 
 export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
   const [mode, setMode] = useState<Mode>("login");
@@ -77,8 +76,12 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
     setError(null);
   }
 
-  // Step 2 of register: confirm the record + create the 8-digit PIN.
+  // Step 2 of register: confirm the record + create the 4-digit PIN.
   async function handleRegister() {
+    if (pinError) {
+      setError(pinError);
+      return;
+    }
     if (regPin !== regPinConfirm) {
       setError("PINs do not match");
       return;
@@ -119,12 +122,22 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
 
   const phoneValid = (p: string) => p.startsWith("+265") && p.length === 13;
   const meterValid = meterNumber.length >= 6;
-  const pinValid = PIN_RE.test(regPin);
   const needsPhone = !preview?.profile;
+  // Rules live in validatePin: 4 digits, never 1234/4321-style runs.
+  const pinError = validatePin(regPin);
+  const pinMismatch = regPinConfirm.length > 0 && regPin !== regPinConfirm;
   const canSubmitRegister =
-    !!preview && pinValid && regPin === regPinConfirm && (!needsPhone || phoneValid(regPhone));
+    !!preview &&
+    pinError === null &&
+    !pinMismatch &&
+    (!needsPhone || phoneValid(regPhone));
 
   const profile = preview?.profile ?? null;
+  // Priority: server error, then a finished-but-rejected PIN, then mismatch.
+  const step2Error =
+    error ??
+    (regPin.length === 4 ? pinError : null) ??
+    (pinMismatch ? "PINs do not match" : null);
 
   return (
     <KeyboardAvoidingView
@@ -171,7 +184,7 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                 label="Password / PIN"
                 value={loginPassword}
                 onChangeText={setLoginPassword}
-                placeholder="Your password or 8-digit PIN"
+                placeholder="Your password or 4-digit PIN"
               />
 
               {error && <Text style={styles.error}>{error}</Text>}
@@ -276,12 +289,12 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                   {needsPhone && <PhoneInput value={regPhone} onChange={setRegPhone} />}
 
                   <PasswordInput
-                    label="Create 8-digit PIN"
+                    label="Create PIN"
                     value={regPin}
                     onChangeText={(t) => setRegPin(t.replace(/[^0-9]/g, ""))}
-                    placeholder="8 digits"
+                    placeholder="4 digits"
                     keyboardType="number-pad"
-                    maxLength={8}
+                    maxLength={4}
                     textContentType="none"
                   />
                   <PasswordInput
@@ -290,11 +303,11 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                     onChangeText={(t) => setRegPinConfirm(t.replace(/[^0-9]/g, ""))}
                     placeholder="Re-enter your PIN"
                     keyboardType="number-pad"
-                    maxLength={8}
+                    maxLength={4}
                     textContentType="none"
                   />
 
-                  {error && <Text style={styles.error}>{error}</Text>}
+                  {step2Error && <Text style={styles.error}>{step2Error}</Text>}
 
                   <Button
                     title="Create account"

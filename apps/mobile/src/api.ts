@@ -60,7 +60,7 @@ export function previewMeter(meterNumber: string): Promise<MeterPreview> {
 }
 
 /**
- * First-time register: meter number (validated) + 8-digit PIN. When admin
+ * First-time register: meter number (validated) + 4-digit PIN. When admin
  * provisioning already captured the customer's details, `phone` is omitted —
  * the PIN activates that record. Otherwise `phone` creates a fresh account.
  */
@@ -142,7 +142,7 @@ export function updateAvatar(avatar: string): Promise<{ avatar: string | null }>
   });
 }
 
-/** Rotate the 8-digit sign-in PIN. */
+/** Rotate the 4-digit sign-in PIN. */
 export function changePin(
   currentPin: string,
   newPin: string

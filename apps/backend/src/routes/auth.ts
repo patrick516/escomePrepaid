@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { prisma } from "../db";
 import { JWT_SECRET } from "../middleware/auth";
+import { validatePin } from "../lib/pin";
 
 const router = Router();
 
@@ -168,7 +169,7 @@ router.post("/change-password", async (req, res) => {
 
 // --- Customer register / activate (mobile app) ---
 // Meter-first activation: the customer enters their ESCOM-provisioned meter
-// number, sees the record on file, then creates an 8-digit PIN. If admin
+// number, sees the record on file, then creates a 4-digit PIN. If admin
 // provisioning already created the customer record, the PIN activates that
 // account (the meter number is the proof of ownership); otherwise a fresh
 // account is created from the meter's name + the phone they type.
@@ -179,8 +180,9 @@ router.post("/customer/register", async (req, res) => {
   if (!meterNumber || !pin) {
     return res.status(400).json({ error: "meterNumber and PIN are required" });
   }
-  if (!/^\d{8}$/.test(pin)) {
-    return res.status(400).json({ error: "PIN must be exactly 8 digits" });
+  const pinError = validatePin(pin);
+  if (pinError) {
+    return res.status(400).json({ error: pinError });
   }
 
   // 1. Meter must exist and be provisioned by admin

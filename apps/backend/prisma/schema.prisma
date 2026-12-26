@@ -19,7 +19,7 @@ model Customer {
   serviceCategory ServiceCategory?
   tariffCode     String?
   passwordHash   String
-  // Set when the customer activates their account (creates their 8-digit PIN)
+  // Set when the customer activates their account (creates their 4-digit PIN)
   // in the mobile app. Admin-provisioned customers start null → claimable.
   claimedAt      DateTime?
   // Profile photo as a small base64 data URI (compressed on the device).

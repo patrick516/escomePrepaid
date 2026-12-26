@@ -3,12 +3,11 @@ import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import type { CustomerSession, CustomerMe } from "shared";
 import { changePin, getProfile, updateAvatar } from "../api";
+import { validatePin } from "../lib/pin";
 import { colors, radius, spacing } from "../theme";
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
 import { PasswordInput } from "../components/PasswordInput";
-
-const PIN_RE = /^\d{8}$/;
 
 export function ProfileScreen({
   customer,
@@ -111,8 +110,17 @@ export function ProfileScreen({
     }
   }
 
+  const pinError = validatePin(newPin);
+  const liveProblem =
+    newPin.length === 4 && pinError
+      ? pinError
+      : confirmPin.length > 0 && newPin !== confirmPin
+        ? "PINs do not match"
+        : null;
+  // Server/submit messages win over the live ones.
+  const shownMsg = pinMsg ?? (liveProblem ? { ok: false, text: liveProblem } : null);
   const canSavePin =
-    PIN_RE.test(currentPin) && PIN_RE.test(newPin) && newPin === confirmPin && !pinBusy;
+    currentPin.length > 0 && pinError === null && newPin === confirmPin && !pinBusy;
 
   const memberSince = profile?.createdAt
     ? new Date(profile.createdAt).toLocaleDateString()
@@ -167,24 +175,22 @@ export function ProfileScreen({
         <Card>
           <Text style={styles.sectionTitle}>Change PIN</Text>
           <Text style={styles.sectionHelp}>
-            Your 8-digit PIN signs you in to the app.
+            Your 4-digit PIN signs you in to the app.
           </Text>
           <PasswordInput
             label="Current PIN"
             value={currentPin}
-            onChangeText={(t) => setCurrentPin(t.replace(/[^0-9]/g, ""))}
-            placeholder="8 digits"
-            keyboardType="number-pad"
-            maxLength={8}
+            onChangeText={setCurrentPin}
+            placeholder="Current PIN or password"
             textContentType="none"
           />
           <PasswordInput
             label="New PIN"
             value={newPin}
             onChangeText={(t) => setNewPin(t.replace(/[^0-9]/g, ""))}
-            placeholder="8 digits"
+            placeholder="4 digits"
             keyboardType="number-pad"
-            maxLength={8}
+            maxLength={4}
             textContentType="none"
           />
           <PasswordInput
@@ -193,12 +199,12 @@ export function ProfileScreen({
             onChangeText={(t) => setConfirmPin(t.replace(/[^0-9]/g, ""))}
             placeholder="Re-enter new PIN"
             keyboardType="number-pad"
-            maxLength={8}
+            maxLength={4}
             textContentType="none"
           />
-          {pinMsg && (
-            <Text style={[styles.pinMsg, { color: pinMsg.ok ? colors.green : colors.danger }]}>
-              {pinMsg.text}
+          {shownMsg && (
+            <Text style={[styles.pinMsg, { color: shownMsg.ok ? colors.green : colors.danger }]}>
+              {shownMsg.text}
             </Text>
           )}
           <Button
