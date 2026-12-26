@@ -25,6 +25,11 @@ const adminSelect = {
   email: true,
   role: true,
   region: true,
+  firstName: true,
+  lastName: true,
+  phone: true,
+  location: true,
+  position: true,
   createdAt: true,
 } as const;
 

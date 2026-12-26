@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Admin, VendingMode } from "shared";
-import { getSettings, UnauthorizedError } from "./api";
+import { getSettings, getSetupStatus, UnauthorizedError } from "./api";
 import {
   getAdmin,
   getToken,
@@ -9,6 +9,7 @@ import {
   setMustChangePassword,
 } from "./lib/auth";
 import { LoginScreen } from "./components/LoginScreen";
+import { RegisterScreen } from "./components/RegisterScreen";
 import { ChangePasswordScreen } from "./components/ChangePasswordScreen";
 import { Sidebar, type Tab } from "./components/Sidebar";
 import { Dashboard } from "./components/Dashboard";
@@ -47,10 +48,20 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   // Search picks: navigate to the tab, then open the detail view once.
   const [focus, setFocus] = useState<Focus>({});
+  // First-run bootstrap: while the Admin table is empty, the portal shows
+  // the register page (first account becomes Super Admin) instead of login.
+  const [setup, setSetup] = useState<"loading" | "needed" | "ready">("loading");
 
   // Stable identity — pages keep it in useCallback deps (avoids refetch loops).
   const handleSessionExpired = useCallback(() => setAdmin(null), []);
   const clearFocus = useCallback(() => setFocus({}), []);
+
+  // Ask the backend whether any admin exists yet.
+  useEffect(() => {
+    getSetupStatus()
+      .then((s) => setSetup(s.needsSetup ? "needed" : "ready"))
+      .catch(() => setSetup("ready"));
+  }, []);
 
   // Load the real vending mode for the header badge.
   useEffect(() => {
@@ -88,6 +99,29 @@ function App() {
       setFocus({ transactionId: pick.id });
       setTab("transactions");
     }
+  }
+
+  // No admins exist yet → first-run registration (takes priority over login).
+  if (setup === "needed") {
+    return (
+      <RegisterScreen
+        onRegistered={(a) => {
+          setError(null);
+          setMustChangePassword(false);
+          setMustChange(false);
+          setAdmin(a);
+          setSetup("ready");
+        }}
+      />
+    );
+  }
+
+  if (setup === "loading") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-escom-green-dark">
+        <p className="text-sm text-white/70">Loading…</p>
+      </div>
+    );
   }
 
   if (!admin) {

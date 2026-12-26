@@ -1,6 +1,7 @@
 import type {
   AdminSummary,
   AdminLoginResponse,
+  AdminSetupInput,
   AppSettings,
   Customer,
   CustomerProfile,
@@ -8,6 +9,7 @@ import type {
   Region,
   KRN,
   ServiceCategory,
+  SetupStatus,
   TransactionWithMeter,
 } from "shared";
 import { getToken, clearSession } from "./lib/auth";
@@ -51,6 +53,19 @@ export function login(email: string, password: string): Promise<AdminLoginRespon
   return request<AdminLoginResponse>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
+  });
+}
+
+/** True when no admin exists yet — portal shows the first-run register page. */
+export function getSetupStatus(): Promise<SetupStatus> {
+  return request<SetupStatus>("/api/auth/setup");
+}
+
+/** First-run registration: creates the first Super Admin and signs them in. */
+export function setupFirstAdmin(input: AdminSetupInput): Promise<AdminLoginResponse> {
+  return request<AdminLoginResponse>("/api/auth/setup", {
+    method: "POST",
+    body: JSON.stringify(input),
   });
 }
 

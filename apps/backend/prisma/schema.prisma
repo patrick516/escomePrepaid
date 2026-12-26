@@ -35,6 +35,13 @@ model Admin {
   id           String    @id @default(cuid())
   email        String    @unique
   passwordHash String
+  // Profile — filled in by the first-run super admin registration;
+  // invited region admins may only have email until they complete setup.
+  firstName    String?
+  lastName     String?
+  phone        String?
+  location     String?
+  position     String?
   role         AdminRole @default(REGION_ADMIN)
   region       Region?
   // Invited admins get a generated default password and must set their own

@@ -77,6 +77,13 @@ export interface Admin {
   email: string;
   role: AdminRole;
   region: Region | null;
+  // Profile — present for the first-run super admin; invited admins may
+  // only have email until their account is completed.
+  firstName?: string | null;
+  lastName?: string | null;
+  phone?: string | null;
+  location?: string | null;
+  position?: string | null;
 }
 
 /** Admin list entry — credentials are never included. */
@@ -85,6 +92,11 @@ export interface AdminSummary {
   email: string;
   role: AdminRole;
   region: Region | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  phone?: string | null;
+  location?: string | null;
+  position?: string | null;
   createdAt: string;
 }
 
@@ -102,6 +114,22 @@ export interface CustomerProfile extends Customer {
 /** Vending mode setting (singleton). */
 export interface AppSettings {
   vendingMode: VendingMode;
+}
+
+/** True when no admin exists yet — the portal shows first-run registration. */
+export interface SetupStatus {
+  needsSetup: boolean;
+}
+
+/** First-run registration payload: the first user becomes SUPER_ADMIN. */
+export interface AdminSetupInput {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  location: string;
+  position: string;
+  password: string;
 }
 
 export interface AdminLoginResponse {
