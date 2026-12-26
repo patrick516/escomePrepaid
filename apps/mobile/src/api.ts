@@ -7,10 +7,14 @@ import type {
 } from "shared";
 import { getToken, clearSession } from "./lib/auth";
 
-// Physical devices can't reach "localhost" — use your machine's LAN IP.
-// Android emulator: 10.0.2.2 | iOS simulator: localhost | Real device: LAN IP
-// Find yours with: hostname -I | awk '{print $1}'
-const API_URL = "http://192.168.1.112:4000";
+// EXPO_PUBLIC_* vars are inlined into the JS bundle at build/bundle time.
+// - Local dev: falls back to the machine's LAN IP (set EXPO_PUBLIC_API_URL
+//   in apps/mobile/.env to override).
+// - EAS builds/OTA: the deployed URL is set via eas.json build profiles.
+// Physical devices can't reach "localhost" — find your LAN IP with:
+//   hostname -I | awk '{print $1}'
+// Android emulator: 10.0.2.2 | iOS simulator: localhost
+const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://192.168.1.112:4000";
 
 export class UnauthorizedError extends Error {
   constructor(message = "Session expired. Please log in again.") {

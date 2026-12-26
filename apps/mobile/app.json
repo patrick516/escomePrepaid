@@ -27,6 +27,20 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/8eb0603f-4c92-4cfe-9837-6af561079f5e",
+      "runtimeVersion": {
+        "policy": "appVersion"
+      },
+      "checkAutomatically": "ON_LOAD"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "8eb0603f-4c92-4cfe-9837-6af561079f5e"
+      }
+    },
+    "owner": "pkulinji",
+    "plugins": ["expo-updates"]
   }
 }

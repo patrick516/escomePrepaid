@@ -17,7 +17,28 @@ import customerPurchasesRouter from "./routes/customer/purchases";
 
 export const app = express();
 
-app.use(cors());
+// Browser origins allowed to call the API (comma-separated via CORS_ORIGINS).
+// The deployed admin portal and local dev server are allowed by default.
+// Requests without an Origin header (mobile app, curl) are always allowed.
+const allowedOrigins = (
+  process.env.CORS_ORIGINS ??
+  "https://escom.63-186-175-123.sslip.io,http://localhost:5173"
+)
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, cb) => {
+      if (!origin || allowedOrigins.includes("*") || allowedOrigins.includes(origin)) {
+        cb(null, true);
+      } else {
+        cb(null, false);
+      }
+    },
+  })
+);
 app.use(express.json());
 
 // Public / customer-facing (no auth required)
