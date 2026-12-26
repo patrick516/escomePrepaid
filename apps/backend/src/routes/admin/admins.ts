@@ -79,14 +79,18 @@ router.post("/", async (req, res) => {
 
   const invite = await sendAdminInvitation({ to: email, password: defaultPassword, region });
 
-  // The password is returned once, to the Super Admin who created the account,
-  // so the invite can be passed on manually if the email didn't go through.
-  res.status(201).json({
-    ...created,
-    emailSent: invite.sent,
-    emailError: invite.error,
-    defaultPassword,
-  });
+  // The password only ever reaches the recipient's mailbox — it is never
+  // returned to the portal. The invite is all-or-nothing: if the email
+  // failed the account would be unusable, so roll it back and let the
+  // Super Admin retry once Brevo is configured.
+  if (!invite.sent) {
+    await prisma.admin.delete({ where: { id: created.id } });
+    return res.status(502).json({
+      error: `Invitation email could not be sent${invite.error ? `: ${invite.error}` : ""}. No account was created — check the email configuration and try again.`,
+    });
+  }
+
+  res.status(201).json(created);
 });
 
 // DELETE /api/admin/admins/:id — remove a Region Admin.

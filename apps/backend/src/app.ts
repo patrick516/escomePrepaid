@@ -14,6 +14,7 @@ import adminStatsRouter from "./routes/admin/stats";
 import adminRegionsRouter from "./routes/admin/regions";
 import customerMetersRouter from "./routes/customer/meters";
 import customerPurchasesRouter from "./routes/customer/purchases";
+import customerProfileRouter from "./routes/customer/profile";
 
 export const app = express();
 
@@ -50,6 +51,7 @@ app.use("/api/purchases", purchasesRouter);
 // Customer-only — mobile app, authenticated with customer JWT
 app.use("/api/customer/meters", customerMetersRouter);
 app.use("/api/customer/purchases", customerPurchasesRouter);
+app.use("/api/customer/profile", customerProfileRouter);
 
 // Admin-only — every route here passes through requireAuth internally
 app.use("/api/admin/meters", adminMetersRouter);

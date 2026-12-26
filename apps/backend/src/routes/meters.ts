@@ -35,8 +35,16 @@ router.post("/provision", async (req, res) => {
 });
 
 // GET /api/meters/preview?meterNumber=... — PUBLIC: used by the mobile
-// register screen to show the ESCOM record name before the account exists.
-// Returns only what's needed to confirm the meter; never leaks other accounts.
+// register screen. Returns the ESCOM record for an UNCLAIMED meter so the
+// customer can confirm it's theirs before creating their PIN. If admin
+// provisioning already created a customer record, its intake details are
+// included (phone masked) — but only until the account is activated.
+// Never leaks anything for claimed accounts: those return 409.
+function maskPhone(phone: string): string {
+  if (phone.length < 7) return phone;
+  return `${phone.slice(0, 7)}•••${phone.slice(-3)}`;
+}
+
 router.get("/preview", async (req, res) => {
   const { meterNumber } = req.query;
   if (!meterNumber) {
@@ -45,6 +53,7 @@ router.get("/preview", async (req, res) => {
 
   const meter = await prisma.meter.findUnique({
     where: { meterNumber: String(meterNumber) },
+    include: { customer: true },
   });
 
   if (!meter) {
@@ -53,15 +62,31 @@ router.get("/preview", async (req, res) => {
   if (meter.status === "SUSPENDED") {
     return res.status(409).json({ error: "This meter is suspended. Please contact ESCOM." });
   }
-  if (meter.customerId) {
+  // Activated account — the meter is spoken for; sign in instead.
+  if (meter.customer?.claimedAt) {
     return res.status(409).json({ error: "This meter is already linked to an account" });
   }
 
+  const customer = meter.customer;
   res.json({
     meterNumber: meter.meterNumber,
-    customerName: meter.customerName,
+    customerName: customer
+      ? `${customer.firstName} ${customer.lastName}`.trim()
+      : meter.customerName,
     region: meter.region,
     accountNumber: meter.accountNumber,
+    krn: meter.krn,
+    profile: customer
+      ? {
+          firstName: customer.firstName,
+          lastName: customer.lastName,
+          phoneMasked: maskPhone(customer.phone),
+          district: customer.district,
+          address: customer.address,
+          serviceCategory: customer.serviceCategory,
+          tariffCode: customer.tariffCode,
+        }
+      : null,
   });
 });
 

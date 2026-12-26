@@ -5,7 +5,7 @@ import { Dialog } from "./ui/dialog";
 import { Label, Input } from "./ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Button } from "./ui/button";
-import { AlertCircle, CheckCircle2, Copy, Mail, MailWarning } from "lucide-react";
+import { AlertCircle, CheckCircle2, Mail } from "lucide-react";
 
 const REGIONS: Region[] = ["CENTRAL", "NORTHERN", "SOUTHERN", "EASTERN"];
 
@@ -23,14 +23,12 @@ export function CreateAdminDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CreateAdminResult | null>(null);
-  const [copied, setCopied] = useState(false);
 
   function reset() {
     setEmail("");
     setRegion("SOUTHERN");
     setError(null);
     setResult(null);
-    setCopied(false);
   }
 
   function handleClose() {
@@ -53,63 +51,29 @@ export function CreateAdminDialog({
     }
   }
 
-  async function copyPassword() {
-    if (!result) return;
-    await navigator.clipboard.writeText(result.defaultPassword);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
-  // Success state: show the outcome of the invitation email + the default
-  // password (so it can be passed on manually if the email didn't arrive).
+  // Success state: the credentials went to the recipient's mailbox only —
+  // nothing to copy here. If the email failed, the backend rolled the
+  // account back and handleSubmit surfaces its error on the form.
   if (result) {
     return (
       <Dialog open={open} onClose={handleClose} title="Admin invited">
         <div className="space-y-4">
           <div className="flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 p-3">
-            {result.emailSent ? (
-              <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-green-700" />
-            ) : (
-              <MailWarning size={18} className="mt-0.5 shrink-0 text-amber-700" />
-            )}
+            <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-green-700" />
             <div className="text-sm">
-              <p className="font-medium text-gray-900">
-                {result.emailSent
-                  ? `Invitation sent to ${result.email}`
-                  : "Email could not be sent"}
-              </p>
+              <p className="font-medium text-gray-900">Invitation sent to {result.email}</p>
               <p className="mt-1 text-gray-600">
-                {result.emailSent
-                  ? "They received their login link and default password, and will be asked to change it on first sign-in."
-                  : result.emailError
-                    ? `Brevo error: ${result.emailError}. Share the default password with them manually.`
-                    : "Share the default password with them manually."}
+                They received their login link and default password by email, and will be asked
+                to change it on first sign-in.
               </p>
             </div>
           </div>
 
           <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-xs uppercase tracking-wide text-gray-500">Default password</p>
-                <p className="mt-1 font-mono text-lg font-bold tracking-widest text-escom-green">
-                  {result.defaultPassword}
-                </p>
-              </div>
-              <Button type="button" variant="secondary" onClick={copyPassword}>
-                {copied ? (
-                  <span className="flex items-center gap-1">
-                    <CheckCircle2 size={14} /> Copied
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-1">
-                    <Copy size={14} /> Copy
-                  </span>
-                )}
-              </Button>
-            </div>
-            <p className="mt-2 text-xs text-gray-500">
-              Email: {result.email} · Region:{" "}
+            <p className="text-xs uppercase tracking-wide text-gray-500">Account</p>
+            <p className="mt-1 text-sm font-medium text-gray-900">{result.email}</p>
+            <p className="mt-1 text-xs text-gray-500">
+              Region:{" "}
               {result.region
                 ? result.region.charAt(0) + result.region.slice(1).toLowerCase()
                 : "—"}

@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
+import type { MeterPreview } from "shared";
 import { login, previewMeter, register } from "../api";
 import { saveSession } from "../lib/auth";
 import { colors, radius, spacing } from "../theme";
@@ -18,6 +19,8 @@ import { PasswordInput } from "../components/PasswordInput";
 
 type Mode = "login" | "register";
 
+const PIN_RE = /^\d{8}$/;
+
 export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
   const [mode, setMode] = useState<Mode>("login");
 
@@ -27,10 +30,10 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
 
   // Register fields — meter-first
   const [meterNumber, setMeterNumber] = useState("");
-  const [verifiedMeter, setVerifiedMeter] = useState<{ customerName: string; region: string } | null>(null);
+  const [preview, setPreview] = useState<MeterPreview | null>(null);
   const [regPhone, setRegPhone] = useState("");
-  const [regPassword, setRegPassword] = useState("");
-  const [regPasswordConfirm, setRegPasswordConfirm] = useState("");
+  const [regPin, setRegPin] = useState("");
+  const [regPinConfirm, setRegPinConfirm] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,10 +42,10 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
     setLoginPhone("");
     setLoginPassword("");
     setMeterNumber("");
-    setVerifiedMeter(null);
+    setPreview(null);
     setRegPhone("");
-    setRegPassword("");
-    setRegPasswordConfirm("");
+    setRegPin("");
+    setRegPinConfirm("");
     setError(null);
     setSubmitting(false);
   }
@@ -52,15 +55,16 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
     resetAll();
   }
 
-  // Step 1 of register: verify the meter against admin-provisioned records
+  // Step 1 of register: check the meter against ESCOM's record and show
+  // the customer details captured at provisioning.
   async function handleVerifyMeter() {
     setSubmitting(true);
     setError(null);
     try {
       const result = await previewMeter(meterNumber.trim());
-      setVerifiedMeter({ customerName: result.customerName, region: result.region });
+      setPreview(result);
     } catch (err) {
-      setVerifiedMeter(null);
+      setPreview(null);
       setError(err instanceof Error ? err.message : "Could not check this meter");
     } finally {
       setSubmitting(false);
@@ -69,20 +73,27 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
 
   function handleChangeMeter(text: string) {
     setMeterNumber(text.replace(/[^0-9]/g, ""));
-    setVerifiedMeter(null);
+    setPreview(null);
     setError(null);
   }
 
-  // Step 2 of register: create account + claim meter in one call
+  // Step 2 of register: confirm the record + create the 8-digit PIN.
   async function handleRegister() {
-    if (regPassword !== regPasswordConfirm) {
-      setError("Passwords do not match");
+    if (regPin !== regPinConfirm) {
+      setError("PINs do not match");
       return;
     }
     setSubmitting(true);
     setError(null);
     try {
-      const res = await register(meterNumber.trim(), regPhone, regPassword);
+      // When provisioning captured the customer's details (incl. phone),
+      // only the PIN is needed — otherwise phone creates a fresh account.
+      const needsPhone = !preview?.profile;
+      const res = await register(
+        meterNumber.trim(),
+        regPin,
+        needsPhone ? regPhone.trim() : undefined
+      );
       await saveSession(res.token, res.customer);
       onLoggedIn();
     } catch (err) {
@@ -108,6 +119,12 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
 
   const phoneValid = (p: string) => p.startsWith("+265") && p.length === 13;
   const meterValid = meterNumber.length >= 6;
+  const pinValid = PIN_RE.test(regPin);
+  const needsPhone = !preview?.profile;
+  const canSubmitRegister =
+    !!preview && pinValid && regPin === regPinConfirm && (!needsPhone || phoneValid(regPhone));
+
+  const profile = preview?.profile ?? null;
 
   return (
     <KeyboardAvoidingView
@@ -151,10 +168,10 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
             <View>
               <PhoneInput value={loginPhone} onChange={setLoginPhone} />
               <PasswordInput
-                label="Password"
+                label="Password / PIN"
                 value={loginPassword}
                 onChangeText={setLoginPassword}
-                placeholder="Your password"
+                placeholder="Your password or 8-digit PIN"
               />
 
               {error && <Text style={styles.error}>{error}</Text>}
@@ -176,7 +193,7 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
           {/* ========== CREATE ACCOUNT (meter-first) ========== */}
           {mode === "register" && (
             <View>
-              {!verifiedMeter ? (
+              {!preview ? (
                 <>
                   <Text style={styles.stepLabel}>Step 1 of 2 — your meter</Text>
                   <Input
@@ -195,7 +212,7 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                   {error && <Text style={styles.error}>{error}</Text>}
 
                   <Button
-                    title="Verify meter"
+                    title="Check meter"
                     onPress={handleVerifyMeter}
                     loading={submitting}
                     disabled={!meterValid}
@@ -203,31 +220,78 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                 </>
               ) : (
                 <>
-                  <Text style={styles.stepLabel}>Step 2 of 2 — your account</Text>
+                  <Text style={styles.stepLabel}>Step 2 of 2 — confirm & create PIN</Text>
 
+                  {/* ESCOM record captured at provisioning */}
                   <View style={styles.meterConfirmed}>
                     <Text style={styles.meterConfirmedLabel}>Name on ESCOM record</Text>
-                    <Text style={styles.meterConfirmedName}>{verifiedMeter.customerName}</Text>
+                    <Text style={styles.meterConfirmedName}>{preview.customerName}</Text>
                     <Text style={styles.meterConfirmedMeta}>
-                      Meter {meterNumber} · {verifiedMeter.region} Region
+                      Meter {preview.meterNumber} · {preview.region} Region
+                      {preview.accountNumber ? ` · ${preview.accountNumber}` : ""}
                     </Text>
-                    <Pressable onPress={() => setVerifiedMeter(null)}>
+
+                    {profile && (
+                      <View style={styles.profileRows}>
+                        <View style={styles.profileRow}>
+                          <Text style={styles.profileKey}>Phone</Text>
+                          <Text style={styles.profileVal}>{profile.phoneMasked}</Text>
+                        </View>
+                        {!!profile.district && (
+                          <View style={styles.profileRow}>
+                            <Text style={styles.profileKey}>District</Text>
+                            <Text style={styles.profileVal}>{profile.district}</Text>
+                          </View>
+                        )}
+                        {!!profile.address && (
+                          <View style={styles.profileRow}>
+                            <Text style={styles.profileKey}>Address</Text>
+                            <Text style={styles.profileVal}>{profile.address}</Text>
+                          </View>
+                        )}
+                        {!!profile.serviceCategory && (
+                          <View style={styles.profileRow}>
+                            <Text style={styles.profileKey}>Category</Text>
+                            <Text style={styles.profileVal}>
+                              {profile.serviceCategory.charAt(0) +
+                                profile.serviceCategory.slice(1).toLowerCase()}
+                            </Text>
+                          </View>
+                        )}
+                        {!!profile.tariffCode && (
+                          <View style={styles.profileRow}>
+                            <Text style={styles.profileKey}>Tariff</Text>
+                            <Text style={styles.profileVal}>{profile.tariffCode}</Text>
+                          </View>
+                        )}
+                      </View>
+                    )}
+
+                    <Pressable onPress={() => setPreview(null)}>
                       <Text style={styles.changeMeter}>← Use a different meter</Text>
                     </Pressable>
                   </View>
 
-                  <PhoneInput value={regPhone} onChange={setRegPhone} />
+                  {/* Only needed when provisioning didn't capture a phone */}
+                  {needsPhone && <PhoneInput value={regPhone} onChange={setRegPhone} />}
+
                   <PasswordInput
-                    label="Create password"
-                    value={regPassword}
-                    onChangeText={setRegPassword}
-                    placeholder="At least 8 characters"
+                    label="Create 8-digit PIN"
+                    value={regPin}
+                    onChangeText={(t) => setRegPin(t.replace(/[^0-9]/g, ""))}
+                    placeholder="8 digits"
+                    keyboardType="number-pad"
+                    maxLength={8}
+                    textContentType="none"
                   />
                   <PasswordInput
-                    label="Confirm password"
-                    value={regPasswordConfirm}
-                    onChangeText={setRegPasswordConfirm}
-                    placeholder="Re-enter your password"
+                    label="Confirm PIN"
+                    value={regPinConfirm}
+                    onChangeText={(t) => setRegPinConfirm(t.replace(/[^0-9]/g, ""))}
+                    placeholder="Re-enter your PIN"
+                    keyboardType="number-pad"
+                    maxLength={8}
+                    textContentType="none"
                   />
 
                   {error && <Text style={styles.error}>{error}</Text>}
@@ -236,15 +300,13 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
                     title="Create account"
                     onPress={handleRegister}
                     loading={submitting}
-                    disabled={
-                      !phoneValid(regPhone) ||
-                      regPassword.length < 8 ||
-                      regPassword !== regPasswordConfirm
-                    }
+                    disabled={!canSubmitRegister}
                   />
 
                   <Text style={styles.hint}>
-                    Your name comes from ESCOM’s record — you don’t type it.
+                    {needsPhone
+                      ? "Your name comes from ESCOM’s record — you don’t type it."
+                      : "The details above come from ESCOM’s record — confirm they’re yours, then set your PIN."}
                   </Text>
                 </>
               )}
@@ -357,6 +419,31 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.textSecondary,
     marginTop: 2,
+  },
+  profileRows: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(11,107,58,0.2)",
+  },
+  profileRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 3,
+    gap: spacing.sm,
+  },
+  profileKey: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  profileVal: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.greenDark,
+    flexShrink: 1,
+    textAlign: "right",
   },
   changeMeter: {
     fontSize: 13,

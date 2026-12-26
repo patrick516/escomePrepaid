@@ -46,7 +46,7 @@ function invitationHtml(opts: {
           <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e3e8e5;">
             <tr>
               <td style="background:#063d22;padding:24px 32px;text-align:center;">
-                <img src="cid:escom-logo" alt="ESCOM" width="72" style="display:block;margin:0 auto 12px;border-radius:50%;background:#ffffff;padding:6px;" />
+                <img src="cid:escom-logo.png" alt="ESCOM" width="72" style="display:block;margin:0 auto 12px;border-radius:50%;background:#ffffff;padding:6px;" />
                 <h1 style="margin:0;color:#ffffff;font-size:20px;letter-spacing:0.5px;">ESCOM Prepaid Admin</h1>
                 <p style="margin:6px 0 0;color:#9fd4b5;font-size:13px;font-style:italic;">Power All Day, Every Day</p>
               </td>
@@ -140,11 +140,13 @@ export async function sendAdminInvitation(opts: {
           region: opts.region,
           portalUrl,
         }),
+        // Brevo has no Content-ID field: it links a cid: reference in the
+        // HTML to the attachment whose `name` matches exactly (extension
+        // included). A cid that doesn't match the filename renders blank.
         attachment: [
           {
             name: "escom-logo.png",
             content: logoAsBase64(),
-            cid: "escom-logo",
           },
         ],
       }),

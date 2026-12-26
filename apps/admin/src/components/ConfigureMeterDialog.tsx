@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { KRN, Region, ServiceCategory } from "shared";
+import type { Admin, KRN, Region, ServiceCategory } from "shared";
 import { provisionMeter } from "../api";
 import { DISTRICTS_BY_REGION, SERVICE_CATEGORIES, TARIFF_CODES } from "../lib/escom";
 import { Dialog } from "./ui/dialog";
@@ -29,14 +29,21 @@ export function ConfigureMeterDialog({
   open,
   onClose,
   onProvisioned,
+  admin,
 }: {
   open: boolean;
   onClose: () => void;
   onProvisioned: () => void;
+  admin: Admin;
 }) {
+  // A Region Admin can only provision in their assigned region — the field
+  // is locked to it. Super Admins pick freely.
+  const lockedRegion =
+    admin.role === "REGION_ADMIN" && admin.region ? admin.region : null;
+
   // Meter fields
   const [meterNumber, setMeterNumber] = useState("");
-  const [region, setRegion] = useState<Region>("SOUTHERN");
+  const [region, setRegion] = useState<Region>(lockedRegion ?? "SOUTHERN");
   const [accountNumber, setAccountNumber] = useState("");
   const [krn, setKrn] = useState<KRN>("KRN2");
   const [tariffIndex, setTariffIndex] = useState("01");
@@ -61,7 +68,7 @@ export function ConfigureMeterDialog({
 
   function reset() {
     setMeterNumber("");
-    setRegion("SOUTHERN");
+    setRegion(lockedRegion ?? "SOUTHERN");
     setAccountNumber("");
     setKrn("KRN2");
     setTariffIndex("01");
@@ -167,6 +174,7 @@ export function ConfigureMeterDialog({
             <Label htmlFor="mRegion">Region *</Label>
             <Select
               value={region}
+              disabled={!!lockedRegion}
               onValueChange={(v) => {
                 setRegion(v as Region);
                 setDistrict("");
@@ -176,13 +184,18 @@ export function ConfigureMeterDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {REGIONS.map((r) => (
+                {(lockedRegion ? [lockedRegion] : REGIONS).map((r) => (
                   <SelectItem key={r} value={r}>
                     {r.charAt(0) + r.slice(1).toLowerCase()}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {lockedRegion && (
+              <p className="mt-1 text-[11px] text-gray-500">
+                Locked to your assigned region
+              </p>
+            )}
           </div>
           <div>
             <Label htmlFor="mAccount">Account Number</Label>

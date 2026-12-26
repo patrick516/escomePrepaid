@@ -1,7 +1,9 @@
 import type {
   CustomerAuthResponse,
+  CustomerMe,
   Meter,
   MeterLookup,
+  MeterPreview,
   RedeemResult,
   TransactionWithMeter,
 } from "shared";
@@ -51,17 +53,25 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 // --- Auth ---
 /** Public: check a meter number against admin-provisioned records before registering. */
-export function previewMeter(meterNumber: string): Promise<MeterLookup> {
-  return request<MeterLookup>(
+export function previewMeter(meterNumber: string): Promise<MeterPreview> {
+  return request<MeterPreview>(
     `/api/meters/preview?meterNumber=${encodeURIComponent(meterNumber)}`
   );
 }
 
-/** First-time register: meter number (validated) + phone + password. Name comes from ESCOM record. */
-export function register(meterNumber: string, phone: string, password: string): Promise<CustomerAuthResponse> {
+/**
+ * First-time register: meter number (validated) + 8-digit PIN. When admin
+ * provisioning already captured the customer's details, `phone` is omitted —
+ * the PIN activates that record. Otherwise `phone` creates a fresh account.
+ */
+export function register(
+  meterNumber: string,
+  pin: string,
+  phone?: string
+): Promise<CustomerAuthResponse> {
   return request<CustomerAuthResponse>("/api/auth/customer/register", {
     method: "POST",
-    body: JSON.stringify({ meterNumber, phone, password }),
+    body: JSON.stringify({ meterNumber, pin, phone }),
   });
 }
 
@@ -115,5 +125,30 @@ export function redeemToken(token: string): Promise<RedeemResult> {
   return request<RedeemResult>("/api/customer/purchases/redeem", {
     method: "POST",
     body: JSON.stringify({ token }),
+  });
+}
+
+// --- Profile (settings) ---
+/** The signed-in customer's own profile — avatar, details, etc. */
+export function getProfile(): Promise<CustomerMe> {
+  return request<CustomerMe>("/api/customer/profile");
+}
+
+/** Set the profile picture from a base64 data URI (compressed on device). */
+export function updateAvatar(avatar: string): Promise<{ avatar: string | null }> {
+  return request<{ avatar: string | null }>("/api/customer/profile/avatar", {
+    method: "POST",
+    body: JSON.stringify({ avatar }),
+  });
+}
+
+/** Rotate the 8-digit sign-in PIN. */
+export function changePin(
+  currentPin: string,
+  newPin: string
+): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>("/api/customer/profile/change-pin", {
+    method: "POST",
+    body: JSON.stringify({ currentPin, newPin }),
   });
 }

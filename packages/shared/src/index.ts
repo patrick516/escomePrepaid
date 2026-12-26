@@ -51,6 +51,43 @@ export interface MeterLookup {
   alreadyClaimed: boolean;
 }
 
+/**
+ * Public meter preview shown during mobile registration. Only returned for
+ * unclaimed meters; `profile` carries the ESCOM intake details captured at
+ * provisioning (null when the admin didn't supply them).
+ */
+export interface MeterPreview {
+  meterNumber: string;
+  customerName: string;
+  region: Region;
+  accountNumber: string | null;
+  krn: KRN;
+  profile: {
+    firstName: string;
+    lastName: string;
+    /** Phone on file, masked (e.g. +265991•••567) — identity hint only. */
+    phoneMasked: string;
+    district: string | null;
+    address: string | null;
+    serviceCategory: ServiceCategory | null;
+    tariffCode: string | null;
+  } | null;
+}
+
+/** The signed-in customer's own profile (mobile app settings). */
+export interface CustomerMe {
+  id: string;
+  name: string;
+  phone: string;
+  avatar: string | null;
+  nationalId: string | null;
+  district: string | null;
+  address: string | null;
+  serviceCategory: ServiceCategory | null;
+  tariffCode: string | null;
+  createdAt: string;
+}
+
 export interface Transaction {
   id: string;
   meterId: string;

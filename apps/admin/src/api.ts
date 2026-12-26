@@ -256,13 +256,10 @@ export function getAdmins(): Promise<AdminSummary[]> {
   return request<AdminSummary[]>("/api/admin/admins");
 }
 
-export interface CreateAdminResult extends AdminSummary {
-  /** True when the invitation (link + default password) reached the mailbox. */
-  emailSent: boolean;
-  emailError?: string;
-  /** Returned once so the Super Admin can pass it on if the email failed. */
-  defaultPassword: string;
-}
+// On success the backend returns the created admin (never credentials —
+// the generated password only exists in the invitation email). If the
+// email fails the account is rolled back and the request throws.
+export type CreateAdminResult = AdminSummary;
 
 // The Super Admin supplies only email + region; the backend generates the
 // default password and emails the invitation via Brevo.

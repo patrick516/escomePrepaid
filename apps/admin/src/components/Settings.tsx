@@ -98,6 +98,10 @@ export function Settings({
   }
 
   const active = regions.find((r) => r.region === selected) ?? null;
+  // Region Admins only see their own region's card; Super Admins see all.
+  const visibleRegions = isSuper
+    ? regions
+    : regions.filter((r) => r.region === admin.region);
 
   return (
     <div className="space-y-6">
@@ -167,7 +171,7 @@ export function Settings({
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {regions.map((r) => (
+            {visibleRegions.map((r) => (
               <button
                 key={r.region}
                 onClick={() => setSelected(r.region)}
@@ -312,6 +316,7 @@ export function Settings({
         open={configureOpen}
         onClose={() => setConfigureOpen(false)}
         onProvisioned={load}
+        admin={admin}
       />
     </div>
   );

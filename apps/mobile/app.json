@@ -2,7 +2,7 @@
   "expo": {
     "name": "ESCOM Prepaid",
     "slug": "escom-prepaid",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -41,6 +41,15 @@
       }
     },
     "owner": "pkulinji",
-    "plugins": ["expo-updates"]
+    "plugins": [
+      "expo-updates",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow $(PRODUCT_NAME) to access your photos so you can set a profile picture.",
+          "microphonePermission": false
+        }
+      ]
+    ]
   }
 }

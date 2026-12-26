@@ -166,27 +166,28 @@ router.post("/change-password", async (req, res) => {
   res.json({ ok: true });
 });
 
-// --- Customer register (mobile app) ---
-// First-time flow: the customer enters their METER NUMBER (provisioned by
-// admin on the web portal). We validate it, pull the name from ESCOM's
-// record, then create the account and claim the meter in one step.
-// Phone is only the login credential — not how you identify yourself.
+// --- Customer register / activate (mobile app) ---
+// Meter-first activation: the customer enters their ESCOM-provisioned meter
+// number, sees the record on file, then creates an 8-digit PIN. If admin
+// provisioning already created the customer record, the PIN activates that
+// account (the meter number is the proof of ownership); otherwise a fresh
+// account is created from the meter's name + the phone they type.
 router.post("/customer/register", async (req, res) => {
-  const { meterNumber, phone, password } = req.body;
+  const { meterNumber, phone } = req.body;
+  const pin = String(req.body?.pin ?? req.body?.password ?? "");
 
-  if (!meterNumber || !phone || !password) {
-    return res.status(400).json({ error: "meterNumber, phone, and password are required" });
+  if (!meterNumber || !pin) {
+    return res.status(400).json({ error: "meterNumber and PIN are required" });
   }
-
-  if (String(password).length < 8) {
-    return res.status(400).json({ error: "Password must be at least 8 characters" });
-  }
-  if (!/^\+265\d{9}$/.test(phone)) {
-    return res.status(400).json({ error: "Phone must be +265 followed by exactly 9 digits" });
+  if (!/^\d{8}$/.test(pin)) {
+    return res.status(400).json({ error: "PIN must be exactly 8 digits" });
   }
 
   // 1. Meter must exist and be provisioned by admin
-  const meter = await prisma.meter.findUnique({ where: { meterNumber: String(meterNumber) } });
+  const meter = await prisma.meter.findUnique({
+    where: { meterNumber: String(meterNumber) },
+    include: { customer: true },
+  });
   if (!meter) {
     return res.status(404).json({ error: "This meter number is not recognised. Please confirm it with ESCOM." });
   }
@@ -194,19 +195,50 @@ router.post("/customer/register", async (req, res) => {
     return res.status(409).json({ error: "This meter is suspended. Please contact ESCOM." });
   }
 
-  // 2. Meter must not already be linked to another account
-  if (meter.customerId) {
-    return res.status(409).json({ error: "This meter is already linked to another account" });
+  const passwordHash = await bcrypt.hash(pin, 10);
+
+  // 2a. Admin provisioning already created the customer record (the usual
+  // path — Configure Meter captures their details). Activate it with the PIN.
+  if (meter.customer) {
+    if (meter.customer.claimedAt) {
+      return res.status(409).json({ error: "This meter is already linked to an account. Tap Sign in instead." });
+    }
+    const customer = await prisma.customer.update({
+      where: { id: meter.customer.id },
+      data: { passwordHash, claimedAt: new Date() },
+    });
+    if (!meter.claimedAt) {
+      await prisma.meter.update({
+        where: { id: meter.id },
+        data: { claimedAt: new Date() },
+      });
+    }
+    const displayName = `${customer.firstName} ${customer.lastName}`.trim();
+    const token = jwt.sign(
+      { id: customer.id, name: displayName, phone: customer.phone },
+      JWT_SECRET,
+      { expiresIn: "30d" }
+    );
+    return res.status(201).json({
+      token,
+      customer: { id: customer.id, name: displayName, phone: customer.phone },
+    });
   }
 
-  // 3. Phone must be unique
+  // 2b. No customer record on file — create one from the meter's name.
+  // Phone is the sign-in credential, so it's required here.
+  if (!phone) {
+    return res.status(400).json({ error: "phone is required" });
+  }
+  if (!/^\+265\d{9}$/.test(phone)) {
+    return res.status(400).json({ error: "Phone must be +265 followed by exactly 9 digits" });
+  }
   const existing = await prisma.customer.findUnique({ where: { phone } });
   if (existing) {
     return res.status(409).json({ error: "This phone number is already registered. Tap Sign in instead." });
   }
 
-  // 4. Create account — name comes from ESCOM's provisioned record, not typed by user
-  const passwordHash = await bcrypt.hash(password, 10);
+  // Name comes from ESCOM's provisioned record, not typed by the user.
   const [firstName, ...rest] = meter.customerName.trim().split(/\s+/);
   const customer = await prisma.customer.create({
     data: {
@@ -214,17 +246,15 @@ router.post("/customer/register", async (req, res) => {
       lastName: rest.join(" "),
       phone,
       passwordHash,
+      claimedAt: new Date(),
     },
   });
-
-  const displayName = `${customer.firstName} ${customer.lastName}`.trim();
-
-  // 5. Claim the meter in the same flow
   await prisma.meter.update({
     where: { id: meter.id },
     data: { customerId: customer.id, claimedAt: new Date() },
   });
 
+  const displayName = `${customer.firstName} ${customer.lastName}`.trim();
   const token = jwt.sign(
     { id: customer.id, name: displayName, phone: customer.phone },
     JWT_SECRET,
