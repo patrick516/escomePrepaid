@@ -39,7 +39,7 @@ export function Sidebar({
   onLogout: () => void;
 }) {
   return (
-    <aside className="flex h-screen w-64 flex-col bg-escom-green text-white">
+    <aside className="sticky top-0 z-20 flex h-screen w-64 shrink-0 flex-col overflow-y-auto bg-escom-green text-white">
       <div className="flex flex-col items-center gap-2 px-6 py-8 border-b border-white/10">
         <img src={logo} alt="ESCOM logo" className="h-16 w-16 object-contain" />
         <div className="text-center">
