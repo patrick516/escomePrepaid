@@ -84,12 +84,20 @@ export function MetersScreen({
             </View>
 
             <View style={styles.actions}>
-              <Text
-                style={styles.link}
-                onPress={() => navigation.navigate("Buy", { meterId: m.id })}
-              >
-                Buy electricity
-              </Text>
+              <View style={styles.actionLinks}>
+                <Text
+                  style={styles.link}
+                  onPress={() => navigation.navigate("Buy", { meterId: m.id })}
+                >
+                  Buy electricity
+                </Text>
+                <Text
+                  style={styles.link}
+                  onPress={() => navigation.navigate("Recharge")}
+                >
+                  Enter token
+                </Text>
+              </View>
               <Text style={styles.linkMuted}>KRN {m.krn}</Text>
             </View>
           </Card>
@@ -122,4 +130,5 @@ const styles = StyleSheet.create({
   },
   link: { color: colors.green, fontWeight: "600", fontSize: 14 },
   linkMuted: { color: colors.textSecondary, fontSize: 12 },
+  actionLinks: { flexDirection: "row", gap: spacing.md },
 });

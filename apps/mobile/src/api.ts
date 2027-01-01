@@ -120,11 +120,27 @@ export function deleteMyTransaction(id: string): Promise<{ ok: boolean }> {
   });
 }
 
-/** Enter a 20-digit token to credit the meter's last-known units balance. */
+/**
+ * Enter a 20-digit token. Tokens bought in the app redeem immediately;
+ * tokens bought elsewhere come back as { status: "external" } — follow up
+ * with confirmExternalToken(meterId, units?) to record them.
+ */
 export function redeemToken(token: string): Promise<RedeemResult> {
   return request<RedeemResult>("/api/customer/purchases/redeem", {
     method: "POST",
     body: JSON.stringify({ token }),
+  });
+}
+
+/** Record a token bought outside the app against one of your meters. */
+export function confirmExternalToken(
+  token: string,
+  meterId: string,
+  units?: number
+): Promise<RedeemResult> {
+  return request<RedeemResult>("/api/customer/purchases/redeem", {
+    method: "POST",
+    body: JSON.stringify(units ? { token, meterId, units } : { token, meterId }),
   });
 }
 

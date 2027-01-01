@@ -1,5 +1,5 @@
-import { Alert, Pressable, StyleSheet, Text } from "react-native";
-import { ChevronLeft, LogOut } from "lucide-react-native";
+import { Alert, Pressable, StyleSheet } from "react-native";
+import { ChevronLeft, Home as HomeIcon, LogOut, Receipt, User, Zap } from "lucide-react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -18,11 +18,11 @@ import type { MainTabParamList, RootStackParamList } from "./types";
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
-const tabIcons: Record<keyof MainTabParamList, string> = {
-  Home: "🏠",
-  Meters: "⚡",
-  History: "🧾",
-  Profile: "👤",
+const tabIcons: Record<keyof MainTabParamList, typeof HomeIcon> = {
+  Home: HomeIcon,
+  Meters: Zap,
+  History: Receipt,
+  Profile: User,
 };
 
 function SignOutButton({ onLogout }: { onLogout: () => void }) {
@@ -78,12 +78,18 @@ function MainTabs({
         headerRight: () => <SignOutButton onLogout={onLogout} />,
         tabBarActiveTintColor: colors.green,
         tabBarInactiveTintColor: colors.textSecondary,
-        tabBarStyle: { paddingBottom: 4, height: 60 },
-        tabBarIcon: ({ focused }) => (
-          <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.5 }}>
-            {tabIcons[route.name]}
-          </Text>
-        ),
+        // No explicit height here: a fixed height overrides the bottom safe
+        // area inset, which pushed the bar under the Android system nav.
+        tabBarStyle: {
+          paddingTop: 6,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+        },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+        tabBarIcon: ({ focused, color }) => {
+          const Icon = tabIcons[route.name];
+          return <Icon size={22} color={color} strokeWidth={focused ? 2.4 : 2} />;
+        },
       })}
     >
       <Tab.Screen name="Home" options={{ title: "Home" }}>

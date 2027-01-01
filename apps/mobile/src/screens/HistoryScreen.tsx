@@ -72,9 +72,10 @@ export function HistoryScreen({
       t.status === "SUCCESS" && t.redeemedAt
         ? " Its units will be removed from your balance."
         : "";
+    const label = Number(t.amountMWK) > 0 ? formatMWK(t.amountMWK) : "Token entered";
     Alert.alert(
       "Delete transaction?",
-      `${formatMWK(t.amountMWK)} · ${t.meter.meterNumber} will be removed from your history.${undoNote}`,
+      `${label} · ${t.meter.meterNumber} will be removed from your history.${undoNote}`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -121,9 +122,12 @@ export function HistoryScreen({
           <Card key={t.id}>
             <View style={styles.rowBetween}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.amount}>{formatMWK(t.amountMWK)}</Text>
+                <Text style={styles.amount}>
+                  {Number(t.amountMWK) > 0 ? formatMWK(t.amountMWK) : "Token entered"}
+                </Text>
                 <Text style={styles.meta}>
-                  {t.meter.meterNumber} · {formatNumber(t.units)} units
+                  {t.meter.meterNumber}
+                  {Number(t.units) > 0 ? ` · ${formatNumber(t.units)} units` : ""}
                 </Text>
                 <Text style={styles.date}>{new Date(t.createdAt).toLocaleString()}</Text>
                 {t.token ? (

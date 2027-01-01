@@ -82,13 +82,16 @@ export function HomeScreen({
     .reduce((sum, t) => sum + Number(t.amountMWK), 0);
 
   function renderTx(t: TransactionWithMeter) {
+    // amountMWK 0 marks a token entered from outside the app (no purchase).
+    const external = Number(t.amountMWK) === 0;
     return (
       <Card key={t.id}>
         <View style={styles.rowBetween}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.txAmount}>{formatMWK(t.amountMWK)}</Text>
+            <Text style={styles.txAmount}>{external ? "Token entered" : formatMWK(t.amountMWK)}</Text>
             <Text style={styles.txMeta}>
-              {t.meter.meterNumber} · {formatNumber(t.units)} units
+              {t.meter.meterNumber}
+              {Number(t.units) > 0 ? ` · ${formatNumber(t.units)} units` : ""}
             </Text>
             <Text style={styles.txDate}>{new Date(t.createdAt).toLocaleString()}</Text>
           </View>
@@ -116,15 +119,36 @@ export function HomeScreen({
 
       <View style={styles.tiles}>
         <Card style={styles.tile}>
-          <Text style={styles.tileValue}>{formatNumber(meters.length)}</Text>
+          <Text
+            style={styles.tileValue}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+          >
+            {formatNumber(meters.length)}
+          </Text>
           <Text style={styles.tileLabel}>Meters</Text>
         </Card>
         <Card style={styles.tile}>
-          <Text style={styles.tileValue}>{formatNumber(filtered.length)}</Text>
+          <Text
+            style={styles.tileValue}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+          >
+            {formatNumber(filtered.length)}
+          </Text>
           <Text style={styles.tileLabel}>Purchases</Text>
         </Card>
         <Card style={styles.tile}>
-          <Text style={styles.tileValue}>{formatMWK(totalSpent)}</Text>
+          <Text
+            style={styles.tileValue}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+          >
+            {formatMWK(totalSpent)}
+          </Text>
           <Text style={styles.tileLabel}>Total spent</Text>
         </Card>
       </View>
@@ -160,12 +184,20 @@ export function HomeScreen({
                 </Text>
                 <Text style={styles.balanceLabel}>last known</Text>
               </View>
-              <Text
-                style={styles.link}
-                onPress={() => navigation.navigate("Buy", { meterId: m.id })}
-              >
-                Buy electricity →
-              </Text>
+              <View style={styles.meterActions}>
+                <Text
+                  style={styles.link}
+                  onPress={() => navigation.navigate("Buy", { meterId: m.id })}
+                >
+                  Buy electricity →
+                </Text>
+                <Text
+                  style={styles.link}
+                  onPress={() => navigation.navigate("Recharge")}
+                >
+                  Enter a token →
+                </Text>
+              </View>
             </Card>
           ))}
           <Text style={styles.balanceNote}>
@@ -250,7 +282,7 @@ const styles = StyleSheet.create({
   error: { color: colors.danger, marginBottom: spacing.sm },
   tiles: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md },
   tile: { flex: 1, alignItems: "center", marginBottom: 0 },
-  tileValue: { fontSize: 20, fontWeight: "800", color: colors.green },
+  tileValue: { fontSize: 20, fontWeight: "800", color: colors.green, maxWidth: "100%" },
   tileLabel: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   sectionTitle: {
     fontSize: 16,
@@ -260,6 +292,12 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   meterCard: { marginBottom: spacing.sm },
+  meterActions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: spacing.sm,
+  },
   meterNumber: { fontSize: 18, fontWeight: "700", color: colors.text, fontVariant: ["tabular-nums"] },
   meterName: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   balanceRow: {

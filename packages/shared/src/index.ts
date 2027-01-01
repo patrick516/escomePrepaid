@@ -104,10 +104,17 @@ export interface Transaction {
   createdAt: string;
 }
 
-export interface RedeemResult {
-  meter: Meter;
-  transaction: TransactionWithMeter;
-}
+/**
+ * Result of POST /api/customer/purchases/redeem.
+ * - "redeemed": token was bought in the app; balance credited with its units.
+ * - "external": token was bought elsewhere — call again with meterId (+ optional
+ *   units) to record it.
+ * - "recorded": external token recorded against the chosen meter.
+ */
+export type RedeemResult =
+  | { status: "redeemed"; meter: Meter; transaction: TransactionWithMeter }
+  | { status: "recorded"; meter: Meter; transaction: TransactionWithMeter }
+  | { status: "external" };
 
 export interface Admin {
   id: string;

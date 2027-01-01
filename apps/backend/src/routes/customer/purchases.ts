@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { randomUUID } from "crypto";
 import { prisma } from "../../db";
 import { buyElectricity } from "../../services/vendingSandbox";
 import { requireCustomerAuth, type CustomerAuthedRequest } from "../../middleware/customerAuth";
@@ -92,6 +93,14 @@ router.post("/", async (req: CustomerAuthedRequest, res) => {
 // meter's last-known units balance. This only updates OUR tracked balance; it
 // never pushes anything to a real meter (the customer still types the token
 // into their CIU — the app just records it for balance tracking).
+//
+// Two cases:
+//  - Token bought IN the app → found on the customer's transactions; redeem
+//    it (credit its known units, mark entered). { token }
+//  - Token bought ELSEWHERE → unknown here; respond { status: "external" },
+//    then accept a second call with { token, meterId, units? } that records
+//    it against one of the customer's meters (units optional: without them
+//    the balance is left untouched).
 router.post("/redeem", async (req: CustomerAuthedRequest, res) => {
   const token = String(req.body?.token ?? "").replace(/\D/g, "");
   if (token.length !== 20) {
@@ -107,31 +116,88 @@ router.post("/redeem", async (req: CustomerAuthedRequest, res) => {
     include: { meter: true },
   });
 
-  if (!txn) {
-    return res.status(404).json({ error: "Token not found, or it does not belong to your account" });
-  }
-  if (txn.redeemedAt) {
-    return res.status(409).json({ error: "This token has already been entered" });
+  if (txn) {
+    if (txn.redeemedAt) {
+      return res.status(409).json({ error: "This token has already been entered" });
+    }
+
+    // Atomic: only one redemption can win, then credit the balance.
+    const meter = await prisma.$transaction(async (tx) => {
+      const upd = await tx.transaction.updateMany({
+        where: { id: txn.id, redeemedAt: null },
+        data: { redeemedAt: new Date() },
+      });
+      if (upd.count === 0) return null;
+      return tx.meter.update({
+        where: { id: txn.meterId },
+        data: { unitsBalance: { increment: Number(txn.units) } },
+      });
+    });
+
+    if (!meter) {
+      return res.status(409).json({ error: "This token has already been entered" });
+    }
+
+    return res.json({
+      status: "redeemed",
+      meter,
+      transaction: { ...txn, redeemedAt: new Date().toISOString() },
+    });
   }
 
-  // Atomic: only one redemption can win, then credit the balance.
-  const meter = await prisma.$transaction(async (tx) => {
-    const upd = await tx.transaction.updateMany({
-      where: { id: txn.id, redeemedAt: null },
-      data: { redeemedAt: new Date() },
+  // Token not purchased in this app — external purchase.
+  const meterId = String(req.body?.meterId ?? "");
+  if (!meterId) {
+    return res.json({ status: "external" });
+  }
+
+  const meter = await prisma.meter.findUnique({ where: { id: meterId } });
+  if (!meter || meter.customerId !== req.customer!.id) {
+    return res.status(404).json({ error: "Meter not found" });
+  }
+
+  let units = 0;
+  const rawUnits = req.body?.units;
+  if (rawUnits !== undefined && rawUnits !== null && String(rawUnits).trim() !== "") {
+    units = Number(rawUnits);
+    if (!Number.isFinite(units) || units <= 0 || units > 100000) {
+      return res
+        .status(400)
+        .json({ error: "Units must be a number between 1 and 100,000" });
+    }
+  }
+
+  const created = await prisma.$transaction(async (tx) => {
+    const dup = await tx.transaction.findFirst({
+      where: { token, meter: { customerId: req.customer!.id } },
     });
-    if (upd.count === 0) return null;
-    return tx.meter.update({
-      where: { id: txn.meterId },
-      data: { unitsBalance: { increment: Number(txn.units) } },
+    if (dup) return null;
+    const entry = await tx.transaction.create({
+      data: {
+        meterId: meter.id,
+        amountMWK: 0,
+        units: String(units),
+        token,
+        reference: `EXT-${randomUUID().slice(0, 8).toUpperCase()}`,
+        status: "SUCCESS",
+        redeemedAt: new Date(),
+      },
     });
+    const updated =
+      units > 0
+        ? await tx.meter.update({
+            where: { id: meter.id },
+            data: { unitsBalance: { increment: units } },
+          })
+        : meter;
+    return { transaction: entry, meter: updated };
   });
 
-  if (!meter) {
+  if (!created) {
     return res.status(409).json({ error: "This token has already been entered" });
   }
 
-  res.json({ meter, transaction: { ...txn, redeemedAt: new Date().toISOString() } });
+  return res.status(201).json({ status: "recorded", ...created });
 });
 
 // DELETE /api/customer/purchases/:id — remove one transaction from the

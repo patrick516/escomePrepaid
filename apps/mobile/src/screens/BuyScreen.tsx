@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RouteProp } from "@react-navigation/native";
+import { Keyboard, Zap } from "lucide-react-native";
 import { formatAmountInput, formatMWK, formatNumber, type Meter } from "shared";
 import { buyElectricity, getMyMeters, UnauthorizedError } from "../api";
 import { colors, radius, spacing } from "../theme";
@@ -81,6 +82,23 @@ export function BuyScreen({
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.heading}>Buy electricity</Text>
+
+        <View style={styles.modeRow}>
+          <View style={[styles.modeCard, styles.modeCardActive]}>
+            <Zap size={20} color={colors.white} strokeWidth={2.4} />
+            <Text style={[styles.modeTitle, styles.modeTitleActive]}>Buy in-app</Text>
+            <Text style={[styles.modeSub, styles.modeSubActive]}>Pay & get a token</Text>
+          </View>
+          <Pressable
+            style={styles.modeCard}
+            onPress={() => navigation.navigate("Recharge")}
+            accessibilityLabel="Enter a token I already have"
+          >
+            <Keyboard size={20} color={colors.green} strokeWidth={2.4} />
+            <Text style={styles.modeTitle}>I have a token</Text>
+            <Text style={styles.modeSub}>Bought elsewhere</Text>
+          </Pressable>
+        </View>
 
         <Text style={styles.label}>1. Choose meter</Text>
         {meters.length === 0 ? (
@@ -173,6 +191,20 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.md, paddingBottom: spacing.xl },
   heading: { fontSize: 22, fontWeight: "800", color: colors.text, marginBottom: spacing.md },
+  modeRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm },
+  modeCard: {
+    flex: 1,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  modeCardActive: { backgroundColor: colors.green, borderColor: colors.green },
+  modeTitle: { fontSize: 15, fontWeight: "700", color: colors.text, marginTop: spacing.sm },
+  modeTitleActive: { color: colors.white },
+  modeSub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  modeSubActive: { color: colors.white, opacity: 0.85 },
   label: {
     fontSize: 14,
     fontWeight: "700",
