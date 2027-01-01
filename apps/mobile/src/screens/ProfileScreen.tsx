@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import * as Updates from "expo-updates";
 import type { CustomerSession, CustomerMe } from "shared";
 import { changePin, getProfile, updateAvatar } from "../api";
 import { validatePin } from "../lib/pin";
@@ -24,6 +25,7 @@ export function ProfileScreen({
   const [confirmPin, setConfirmPin] = useState("");
   const [pinBusy, setPinBusy] = useState(false);
   const [pinMsg, setPinMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [updateBusy, setUpdateBusy] = useState(false);
 
   const load = useCallback(() => {
     getProfile()
@@ -122,6 +124,28 @@ export function ProfileScreen({
   const canSavePin =
     currentPin.length > 0 && pinError === null && newPin === confirmPin && !pinBusy;
 
+  async function handleCheckUpdates() {
+    if (updateBusy) return;
+    setUpdateBusy(true);
+    try {
+      const res = await Updates.checkForUpdateAsync();
+      if (res.isAvailable) {
+        await Updates.fetchUpdateAsync();
+        setUpdateBusy(false);
+        // Reloads into the freshly downloaded bundle — nothing after this runs.
+        await Updates.reloadAsync();
+        return;
+      }
+      Alert.alert("Up to date", "You're running the latest version.");
+    } catch (err) {
+      Alert.alert(
+        "Couldn't check for updates",
+        err instanceof Error ? err.message : "Try again later."
+      );
+    }
+    setUpdateBusy(false);
+  }
+
   const memberSince = profile?.createdAt
     ? new Date(profile.createdAt).toLocaleDateString()
     : null;
@@ -145,7 +169,7 @@ export function ProfileScreen({
         <Text style={styles.phone}>{phone}</Text>
       </View>
 
-      <View style={styles.body}>
+      <ScrollView style={styles.bodyScroll} contentContainerStyle={styles.body}>
         <Card>
           <Text style={styles.sectionTitle}>Account</Text>
           <View style={styles.row}>
@@ -215,13 +239,35 @@ export function ProfileScreen({
           />
         </Card>
 
+        <Card>
+          <Text style={styles.sectionTitle}>App</Text>
+          <View style={styles.row}>
+            <Text style={styles.label}>Version</Text>
+            <Text style={styles.value}>{Updates.runtimeVersion ?? "—"}</Text>
+          </View>
+          <View style={[styles.row, styles.rowLast]}>
+            <Text style={styles.label}>Running</Text>
+            <Text style={styles.value}>
+              {Updates.isEmbeddedLaunch
+                ? "Built-in copy"
+                : `Update ${(Updates.updateId ?? "").slice(0, 8)}`}
+            </Text>
+          </View>
+          <Button
+            title="Check for updates"
+            variant="secondary"
+            loading={updateBusy}
+            onPress={handleCheckUpdates}
+          />
+        </Card>
+
         <Text style={styles.about}>
           ESCOM Prepaid App — Prototype Phase.{"\n"}
           Tokens generated here are fake and will not work on real meters.
         </Text>
 
         <Button title="Sign out" variant="danger" onPress={onLogout} />
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -258,7 +304,8 @@ const styles = StyleSheet.create({
   },
   name: { fontSize: 20, fontWeight: "800", color: colors.white, marginTop: spacing.xs },
   phone: { fontSize: 14, color: "rgba(255,255,255,0.8)", marginTop: 2 },
-  body: { padding: spacing.md },
+  bodyScroll: { flex: 1 },
+  body: { padding: spacing.md, paddingBottom: spacing.xl },
   sectionTitle: {
     fontSize: 12,
     fontWeight: "700",
